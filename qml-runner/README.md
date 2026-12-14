@@ -170,8 +170,10 @@ cmake --build build-desktop
 
 ## CI
 
-`.github/workflows/runner.yml` builds this on every change under `qml-runner/`
-and uploads the `qml-runner` artifact. It:
+`.github/workflows/runner.yml` builds this and uploads the `qml-runner` artifact.
+On `main` it runs as part of `deploy.yml`, which copies the artifact into
+`public/runner/` before building the site. It also runs on pull requests that
+touch `qml-runner/`. It:
 
 1. picks the newest Qt 6 release that has a `wasm_singlethread` build (or the
    `qt_version` input),

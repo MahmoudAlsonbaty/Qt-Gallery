@@ -1,0 +1,16 @@
+---
+import Base from '../layouts/Base.astro';
+import Lab from '../components/Lab.svelte';
+---
+
+<Base title="QML Lab · Qt Quick Gallery" description="Write QML and run it with real Qt 6, compiled to WebAssembly, right in your browser.">
+  <h1>QML Lab</h1>
+  <p class="lead">Write QML on the left and it runs on the right with <b>real Qt 6</b>, compiled to WebAssembly. Nothing is installed and nothing is sent to a server.</p>
+  <Lab client:only="svelte" />
+</Base>
+
+<style>
+  h1 { font-size: 38px; letter-spacing: -0.035em; margin: 0 0 4px; }
+  .lead { color: var(--text-2); margin: 0 0 18px; }
+  .lead b { color: var(--text); font-weight: 600; }
+</style>

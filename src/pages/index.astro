@@ -2,96 +2,163 @@
 import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
 import Showcase from '../components/Showcase.svelte';
-import { categories, totalComponents } from '../lib/catalog';
+import Featured from '../components/Featured.svelte';
+import { categories } from '../lib/catalog';
 import { url } from '../lib/url';
 
 const entries = await getCollection('components');
 const written = new Set(entries.map((e) => e.id));
+
+// Compact preview values for the featured cards.
+const previewValues: Record<string, Record<string, unknown>> = {
+  button: { text: 'Click me', highlighted: true, display: 'TextBesideIcon' },
+  slider: { from: 0, to: 100, value: 55, stepSize: 0, snapMode: 'NoSnap', orientation: 'Horizontal', live: true },
+  listview: {
+    model: 12, currentIndex: 1, orientation: 'Horizontal', spacing: 6, delegateSize: 72, clip: true,
+    highlightFollowsCurrentItem: true, highlightMoveDuration: 250, snapMode: 'NoSnap',
+    boundsBehavior: 'DragAndOvershootBounds', interactive: true,
+  },
+};
+const order = ['button', 'slider', 'listview'];
+const cards = entries
+  .slice()
+  .sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
+  .map((e) => ({
+    name: e.data.name,
+    replica: e.data.replica,
+    module: e.data.module,
+    summary: e.data.summary,
+    href: url(`/${e.data.category}/${e.id}`),
+    values: previewValues[e.id] ?? Object.fromEntries(e.data.props.map((p) => [p.name, p.default])),
+  }));
+const first = cards[0];
+
+const steps = [
+  { n: '01', t: 'Pick a style', d: 'Show any control in Basic, Material, Universal or Fusion, in light or dark. Your QML is the same in all four.' },
+  { n: '02', t: 'Change properties', d: 'Every property gets a slider, toggle or option list. The component and its QML update as you go.' },
+  { n: '03', t: 'Watch the signals', d: 'A console lists each handler as it fires (onPressed, onMoved, onFlickEnded…), in order.' },
+  { n: '04', t: 'Copy the code', d: 'The snippet only includes what differs from Qt’s defaults. A full main.qml is one tab away.' },
+];
 const features = [
-  { t: 'Live stage', d: 'A working replica of every control, rendered in Basic, Material, Universal or Fusion, light or dark.', c: '#41cd52' },
-  { t: 'Tweak properties', d: 'Sliders, toggles and enums for each property. The component and the code update together.', c: '#5aa8ff' },
-  { t: 'Code that teaches', d: 'The snippet only contains what you changed, and changed lines flash. Copy it, or the full main.qml.', c: '#e6cc77' },
-  { t: 'Signal console', d: 'See which handlers fire, and in what order, as you click, drag and flick.', c: '#ff7ab6' },
-  { t: 'Anatomy view', d: 'Outline the background, contentItem and handle parts you override to restyle a control.', c: '#a58bff' },
-  { t: 'Version notes', d: 'APIs from recent Qt 6 releases are flagged, so you know what breaks on older installs.', c: '#f5b544' },
+  { t: 'Anatomy view', d: 'Outline the background, contentItem and handle parts you replace to restyle a control.', c: '#a58bff' },
+  { t: 'Short lessons', d: 'How each component works, the signals to use, customization examples and common pitfalls.', c: '#5aa8ff' },
+  { t: 'Recipes', d: 'Components working together, such as a Slider bound to a SpinBox or a ListModel with animated transitions.', c: '#ff7ab6' },
+  { t: 'Version notes', d: 'APIs from recent Qt 6 releases are flagged, so you know what won’t work on older installs.', c: '#f5b544' },
 ];
 ---
 
-<Base title="Qt Quick Gallery · an interactive visual reference">
+<Base title="Qt Quick Gallery · interactive reference for Qt 6 QML">
   <section class="hero">
     <div class="copy">
       <span class="eyebrow"><span class="dot"></span> Qt 6 · Qt Quick &amp; Qt Quick Controls</span>
-      <h1>Every Qt Quick component, <em>live</em>.</h1>
+      <h1>See Qt Quick controls <em>in action</em>.</h1>
       <p>
-        An interactive reference for designing with QML. Play with real controls, change their properties, watch the
-        signals fire, and copy snippets you understand.
+        An interactive reference for QML. Try each control in all four Qt styles, change its properties, see which
+        signals fire, and copy QML that's ready to use.
       </p>
       <div class="cta">
-        <a class="btn primary" href={url('/buttons/button')}>Start with Button →</a>
+        {first && <a class="btn primary" href={first.href}>Open the gallery →</a>}
         <a class="btn" href={url('/compare')}>Compare the 4 styles</a>
       </div>
-      <div class="stats">
-        <div><b>{totalComponents}</b><span>components mapped</span></div>
-        <div><b>{entries.length}</b><span>interactive pages</span></div>
-        <div><b>4</b><span>Qt Quick Controls styles</span></div>
+      <ul class="points">
+        <li>Runs in the browser, no install</li>
+        <li>Works with Qt 6</li>
+        <li>Light &amp; dark themes</li>
+      </ul>
+    </div>
+    <div class="demo">
+      <Showcase client:load />
+      <p class="demo-hint">These controls are live. Switch the style above to restyle them.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <h2>Interactive components</h2>
+      <p>Each one has a full playground: live preview, properties, code and a signal console.</p>
+    </div>
+    <Featured client:visible cards={cards} />
+  </section>
+
+  <section>
+    <a class="lab-banner" href={url('/lab')}>
+      <div>
+        <span class="tag">QML Lab</span>
+        <h2>Run real Qt 6 in your browser</h2>
+        <p>
+          Write any QML and it runs with the actual Qt engine, compiled to WebAssembly. Nothing to install, and
+          nothing leaves your machine. Every component page can also switch its preview to real Qt.
+        </p>
       </div>
-    </div>
-    <div class="demo"><Showcase client:load /></div>
+      <pre aria-hidden="true"><span class="k">Button</span> {'{'}
+    <span class="p">text</span>: <span class="s">"Hello from real Qt"</span>
+    <span class="p">highlighted</span>: <span class="k2">true</span>
+    <span class="p">onClicked</span>: console.log(<span class="s">"hi"</span>)
+{'}'}</pre>
+    </a>
   </section>
 
   <section>
-    <h2 class="sec">Browse by category</h2>
-    <div class="bento">
-      {categories.map((c, i) => {
-        const done = c.items.filter((x) => written.has(x.slug));
-        return (
-          <a class:list={['tile', { wide: i === 1 || i === 7 }]} href={url(`/${c.id}`)}>
-            <div class="tile-head">
-              <span class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d={c.icon} /></svg></span>
-              <span class="count">{done.length}/{c.items.length}</span>
-            </div>
-            <h3>{c.title}</h3>
-            <p>{c.blurb}</p>
-            <div class="chips">
-              {c.items.slice(0, i === 1 || i === 7 ? 8 : 5).map((x) => (
-                <span class:list={['chip', { on: written.has(x.slug) }]}>{x.name}</span>
-              ))}
-              {c.items.length > (i === 1 || i === 7 ? 8 : 5) && <span class="chip more">+{c.items.length - (i === 1 || i === 7 ? 8 : 5)}</span>}
-            </div>
-          </a>
-        );
-      })}
+    <div class="sec-head">
+      <h2>How a page works</h2>
     </div>
-  </section>
-
-  <section>
-    <h2 class="sec">How each page teaches</h2>
+    <ol class="steps">
+      {steps.map((s) => (
+        <li>
+          <span class="n">{s.n}</span>
+          <h3>{s.t}</h3>
+          <p>{s.d}</p>
+        </li>
+      ))}
+    </ol>
     <div class="features">
       {features.map((f) => (
         <div class="feature" style={`--c:${f.c}`}>
-          <span class="bar"></span>
           <h3>{f.t}</h3>
           <p>{f.d}</p>
         </div>
       ))}
     </div>
   </section>
+
+  <section>
+    <div class="sec-head">
+      <h2>What it covers</h2>
+      <p>The gallery is organised the way Qt Quick is. New pages are added regularly.</p>
+    </div>
+    <div class="cats">
+      {categories.map((c) => (
+        <a class="cat" href={url(`/${c.id}`)}>
+          <span class="ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d={c.icon} /></svg></span>
+          <div>
+            <h3>{c.title}</h3>
+            <p>
+              {c.items.slice(0, 6).map((x, i) => (
+                <><span class:list={{ on: written.has(x.slug) }}>{x.name}</span>{i < Math.min(c.items.length, 6) - 1 ? ', ' : ''}</>
+              ))}
+              {c.items.length > 6 && <span> and more</span>}
+            </p>
+          </div>
+        </a>
+      ))}
+    </div>
+  </section>
 </Base>
 
 <style>
-  .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 48px; align-items: center; padding: 30px 0 40px; }
+  .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 56px; align-items: center; padding: 34px 0 30px; }
   .eyebrow {
     display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 500; color: var(--accent-2);
     padding: 5px 12px; border-radius: 999px; background: rgba(65,205,82,.08); border: 1px solid rgba(65,205,82,.25);
   }
   .eyebrow .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
-  h1 { font-size: clamp(38px, 5vw, 64px); line-height: 1.02; letter-spacing: -0.045em; margin: 18px 0 18px; }
+  h1 { font-size: clamp(38px, 4.8vw, 62px); line-height: 1.03; letter-spacing: -0.045em; margin: 18px 0 18px; }
   h1 em {
     font-style: normal;
     background: linear-gradient(90deg, var(--accent), #8ff59b 50%, var(--blue));
     -webkit-background-clip: text; background-clip: text; color: transparent;
   }
-  .copy p { font-size: 17px; color: var(--text-2); max-width: 520px; margin: 0 0 26px; }
+  .copy > p { font-size: 17px; color: var(--text-2); max-width: 540px; margin: 0 0 26px; }
   .cta { display: flex; gap: 10px; flex-wrap: wrap; }
   .btn {
     display: inline-flex; align-items: center; height: 44px; padding: 0 20px; border-radius: 12px;
@@ -101,40 +168,64 @@ const features = [
   .btn:hover { border-color: var(--text-3); transform: translateY(-1px); }
   .btn.primary { background: var(--accent); color: #06120a; border-color: var(--accent); box-shadow: 0 8px 30px -8px rgba(65,205,82,.6); }
   .btn.primary:hover { background: var(--accent-2); }
-  .stats { display: flex; gap: 32px; margin-top: 36px; }
-  .stats b { display: block; font-size: 26px; letter-spacing: -0.03em; }
-  .stats span { font-size: 12.5px; color: var(--text-3); }
+  .points { display: flex; flex-wrap: wrap; gap: 8px 20px; list-style: none; padding: 0; margin: 30px 0 0; font-size: 13.5px; color: var(--text-2); }
+  .points li::before { content: '✓'; color: var(--accent); margin-right: 8px; font-weight: 700; }
+  .demo-hint { text-align: center; font-size: 12.5px; color: var(--text-3); margin: 12px 0 0; }
 
-  .sec { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .1em; color: var(--text-3); margin: 56px 0 16px; }
-  .bento { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-  .tile {
-    position: relative; display: flex; flex-direction: column; padding: 20px; border-radius: 16px;
-    background: linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,.01)); border: 1px solid var(--line);
-    transition: border-color .25s, transform .25s var(--ease), background .25s; overflow: hidden;
+  section { margin-top: 72px; }
+  .hero { margin-top: 0; }
+  .sec-head { margin-bottom: 20px; }
+  .sec-head h2 { font-size: 26px; letter-spacing: -0.03em; margin: 0 0 4px; }
+  .sec-head p { margin: 0; color: var(--text-2); font-size: 15px; }
+
+  .steps { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .steps li { padding: 20px; border-radius: 16px; border: 1px solid var(--line); background: linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,.01)); }
+  .steps .n { font: 600 12px var(--mono); color: var(--accent-2); }
+  .steps h3 { margin: 10px 0 6px; font-size: 16px; }
+  .steps p { margin: 0; font-size: 13.5px; color: var(--text-2); }
+  .features { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+  .feature { padding: 16px 20px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); }
+  .feature h3 { margin: 0 0 4px; font-size: 14.5px; display: flex; align-items: center; gap: 9px; }
+  .feature h3::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--c); box-shadow: 0 0 10px var(--c); }
+  .feature p { margin: 0; font-size: 13px; color: var(--text-2); }
+
+  .lab-banner {
+    display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 32px; align-items: center;
+    padding: 30px 34px; border-radius: 20px; border: 1px solid rgba(65,205,82,.28);
+    background:
+      radial-gradient(60% 120% at 100% 50%, rgba(65,205,82,.14), transparent 70%),
+      linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.01));
+    transition: border-color .25s, transform .25s var(--ease);
   }
-  .tile::after {
-    content: ''; position: absolute; inset: auto -30% -60% auto; width: 70%; aspect-ratio: 1; border-radius: 50%;
-    background: radial-gradient(rgba(65,205,82,.16), transparent 65%); opacity: 0; transition: opacity .3s;
+  .lab-banner:hover { border-color: rgba(65,205,82,.55); transform: translateY(-2px); }
+  .lab-banner .tag {
+    font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--accent-2);
   }
-  .tile:hover { border-color: rgba(65,205,82,.35); transform: translateY(-3px); }
-  .tile:hover::after { opacity: 1; }
-  .tile.wide { grid-column: span 2; }
-  .tile-head { display: flex; justify-content: space-between; align-items: center; }
-  .ico { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; color: var(--accent-2); background: rgba(65,205,82,.08); border: 1px solid rgba(65,205,82,.2); }
-  .count { font: 500 12px var(--mono); color: var(--text-3); }
-  .tile h3 { margin: 16px 0 4px; font-size: 17px; letter-spacing: -0.01em; }
-  .tile p { margin: 0 0 14px; font-size: 13.5px; color: var(--text-2); }
-  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: auto; }
-  .chip { font: 11.5px var(--mono); color: var(--text-3); padding: 3px 8px; border-radius: 6px; background: rgba(255,255,255,.03); border: 1px solid var(--line); }
-  .chip.on { color: var(--accent-2); border-color: rgba(65,205,82,.3); background: rgba(65,205,82,.06); }
+  .lab-banner h2 { font-size: 26px; letter-spacing: -0.03em; margin: 6px 0 8px; }
+  .lab-banner p { margin: 0; color: var(--text-2); font-size: 15px; }
+  .lab-banner pre {
+    margin: 0; padding: 18px 20px; border-radius: 14px; background: #0a0e13; border: 1px solid var(--line);
+    font: 13.5px/1.7 var(--mono); color: #dbd7ca; overflow: hidden;
+  }
+  .lab-banner .k { color: #5da994; } .lab-banner .p { color: #b8a965; } .lab-banner .s { color: #c98a7d; } .lab-banner .k2 { color: #4d9375; }
+  @media (max-width: 1000px) { .lab-banner { grid-template-columns: 1fr; } }
 
-  .features { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-  .feature { position: relative; padding: 22px 22px 20px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); overflow: hidden; }
-  .feature .bar { position: absolute; left: 0; top: 0; right: 0; height: 2px; background: linear-gradient(90deg, var(--c), transparent); }
-  .feature h3 { margin: 0 0 6px; font-size: 15.5px; color: var(--text); }
-  .feature h3::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--c); margin-right: 10px; box-shadow: 0 0 12px var(--c); }
-  .feature p { margin: 0; font-size: 13.5px; color: var(--text-2); }
+  .cats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .cat {
+    display: flex; gap: 14px; padding: 16px 18px; border-radius: 14px; border: 1px solid var(--line);
+    background: var(--panel); transition: border-color .2s, background .2s;
+  }
+  .cat:hover { border-color: rgba(65,205,82,.35); background: rgba(65,205,82,.03); }
+  .ico { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; color: var(--accent-2); background: rgba(65,205,82,.08); border: 1px solid rgba(65,205,82,.2); }
+  .cat h3 { margin: 0 0 3px; font-size: 15px; }
+  .cat p { margin: 0; font-size: 13px; color: var(--text-3); }
+  .cat p .on { color: var(--accent-2); }
 
-  @media (max-width: 1200px) { .hero { grid-template-columns: 1fr; } .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  @media (max-width: 700px) { .bento, .features { grid-template-columns: 1fr; } .tile.wide { grid-column: auto; } .stats { gap: 20px; } }
+  @media (max-width: 1200px) {
+    .hero { grid-template-columns: 1fr; }
+    .steps, .features { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 700px) {
+    .steps, .features, .cats { grid-template-columns: 1fr; }
+  }
 </style>

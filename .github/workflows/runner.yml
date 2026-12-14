@@ -12,12 +12,8 @@
 #           with: { name: qml-runner, path: public/runner }
 name: QML runner (WebAssembly)
 
+# On main it runs as part of deploy.yml (workflow_call), so it is not triggered by push here.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "qml-runner/**"
-      - ".github/workflows/runner.yml"
   pull_request:
     paths:
       - "qml-runner/**"
@@ -110,6 +106,9 @@ jobs:
           # cross-compiled wasm build needs for its host tools (moc, qmlcachegen...).
           aqt install-qt all_os wasm "${{ steps.qt.outputs.version }}" wasm_singlethread \
             --autodesktop --outputdir "$QT_ROOT"
+          # The all_os wasm archives don't keep Unix execute bits (qt-cmake etc.).
+          chmod +x "$QT_ROOT/${{ steps.qt.outputs.version }}"/wasm_singlethread/bin/* \
+                   "$QT_ROOT/${{ steps.qt.outputs.version }}"/wasm_singlethread/libexec/* 2>/dev/null || true
           ls "$QT_ROOT/${{ steps.qt.outputs.version }}"
 
       - name: Find the emsdk version this Qt was built with

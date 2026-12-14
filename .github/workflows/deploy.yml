@@ -15,7 +15,17 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Qt for WebAssembly build of qml-runner/. Cached on its sources, so it only
+  # really rebuilds (10–15 min) when qml-runner/ changes.
+  runner:
+    uses: ./.github/workflows/runner.yml
+    permissions:
+      contents: read
+
   build:
+    needs: runner
+    # Deploy the site even if the runner failed; pages then show "Run real QML" as unavailable.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -23,6 +33,12 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Get the QML runner
+        if: ${{ needs.runner.result == 'success' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: qml-runner
+          path: public/runner
       - run: npm ci
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
@@ -31,6 +47,7 @@ jobs:
 
   deploy:
     needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages

@@ -5,6 +5,8 @@
     args?: string;
     count: number;
     time: string;
+    /** Set for output from the real Qt runner (console.log, warnings, errors). */
+    level?: string;
   }
 </script>
 
@@ -32,9 +34,13 @@
   </div>
   <div class="list" bind:this={list} aria-live="polite">
     {#each logs as log (log.id)}
-      <div class="entry" title={docFor(log.signal)}>
+      <div class="entry" data-level={log.level} title={log.level ? `From real Qt (${log.level})` : docFor(log.signal)}>
         <span class="time">{log.time}</span>
-        <span class="sig">{handler(log.signal)}</span>
+        {#if log.level}
+          <span class="src">qml</span><span class="msg">{log.signal}</span>
+        {:else}
+          <span class="sig">{handler(log.signal)}</span>
+        {/if}
         {#if log.args}<span class="args">{log.args}</span>{/if}
         {#if log.count > 1}<span class="count">×{log.count}</span>{/if}
       </div>
@@ -69,6 +75,12 @@
   .time { color: #3d4653; font-size: 11px; }
   .sig { color: #e6cc77; }
   .args { color: var(--text-2); }
+  .src { font-size: 10px; font-weight: 700; text-transform: uppercase; color: #07130a; background: var(--accent); border-radius: 4px; padding: 0 5px; }
+  .msg { color: var(--text); white-space: pre-wrap; word-break: break-word; }
+  .entry[data-level='warning'] .src { background: var(--amber); }
+  .entry[data-level='warning'] .msg { color: var(--amber); }
+  .entry[data-level='error'] .src, .entry[data-level='fatal'] .src { background: #ff6b6b; }
+  .entry[data-level='error'] .msg, .entry[data-level='fatal'] .msg { color: #ffb4b4; }
   .count {
     margin-left: auto; font: 600 10.5px var(--font); color: var(--accent-2);
     background: rgba(65,205,82,.12); border-radius: 999px; padding: 1px 7px;

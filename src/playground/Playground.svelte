@@ -1,7 +1,10 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import type { ComponentDef, Values } from '../lib/types';
-  import { snippet, fullExample } from '../lib/qml';
+  import { snippet, fullExample, imports } from '../lib/qml';
+  import { isAvailable, asDocument, type LogLevel } from '../lib/runner';
+  import { url } from '../lib/url';
+  import RealQml from './RealQml.svelte';
   import { prefs, initPrefs, QT_STYLES } from '../lib/prefs.svelte';
   import { replicas } from '../replicas';
   import PropControl from './PropControl.svelte';
@@ -22,7 +25,21 @@
     def.props.filter((p) => !p.virtual && p.qt !== undefined && String(p.qt) !== String(values[p.name])).length,
   );
 
-  onMount(initPrefs);
+  let real = $state(false);
+  let runnerOk = $state(false);
+  const doc = $derived(asDocument(imports(def), snippet(def, values)));
+  const labHref = $derived(url('/lab') + '#' + encodeURIComponent(fullExample(def, values)));
+
+  onMount(() => {
+    initPrefs();
+    isAvailable().then((ok) => (runnerOk = ok));
+  });
+
+  function qmlLog(level: LogLevel, message: string) {
+    const time = ((performance.now() - t0) / 1000).toFixed(1) + 's';
+    logs.push({ id: nextId++, signal: message, count: 1, time, level });
+    if (logs.length > 80) logs.splice(0, logs.length - 80);
+  }
 
   const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
   let lastAt = 0;
@@ -86,14 +103,36 @@
         <button class="icon-btn" onclick={reset} title="Reset everything" aria-label="Reset">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /></svg>
         </button>
-        <button class="pill run" disabled title="The real Qt for WebAssembly runner is being built">
-          <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M7 4l13 8-13 8z" /></svg>
-          Run real QML <span class="soon">soon</span>
+        <button
+          class="pill run"
+          class:on={real}
+          disabled={!runnerOk}
+          onclick={() => (real = !real)}
+          title={runnerOk ? 'Render this snippet with real Qt, compiled to WebAssembly' : 'The real-QML runner is not part of this build'}
+        >
+          {#if real}
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6" /></svg>
+            Back to replica
+          {:else}
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M7 4l13 8-13 8z" /></svg>
+            Run real QML
+          {/if}
         </button>
       </div>
     </div>
 
     <div class="stage">
+      {#if real}
+        <div class="window real-window">
+          <div class="titlebar">
+            <span class="lights"><i></i><i></i><i></i></span>
+            <span>Real Qt · WebAssembly · {prefs.style}</span>
+          </div>
+          <div class="real-surface">
+            <RealQml source={doc} style={prefs.style} onlog={qmlLog} />
+          </div>
+        </div>
+      {:else}
       <div
         class="qt-stage window"
         class:anatomy={prefs.anatomy}
@@ -108,6 +147,7 @@
           {#if Replica}<Replica bind:values {emit} />{/if}
         </div>
       </div>
+      {/if}
     </div>
 
     {#if prefs.anatomy && def.parts.length}
@@ -139,6 +179,7 @@
       <button role="tab" aria-selected={tab === 'snippet'} class:sel={tab === 'snippet'} onclick={() => (tab = 'snippet')}>Snippet</button>
       <button role="tab" aria-selected={tab === 'full'} class:sel={tab === 'full'} onclick={() => (tab = 'full')}>Full example · main.qml</button>
       <span class="tab-hint">only non-default properties are written</span>
+      {#if runnerOk}<a class="lab" href={labHref} title="Edit and run this example in the Lab">Open in Lab ↗</a>{/if}
     </div>
     <CodeView {code} label={tab === 'snippet' ? 'snippet' : 'main.qml'} />
   </div>
@@ -190,8 +231,14 @@
   .pill { padding: 0 11px; }
   .icon-btn:hover, .pill:hover:not(:disabled) { color: var(--text); border-color: var(--line-2); }
   .pill.on { color: var(--accent-2); border-color: rgba(65,205,82,.4); background: rgba(65,205,82,.08); }
-  .pill.run { color: var(--text-3); cursor: not-allowed; }
-  .soon { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--amber); }
+  .pill.run:not(:disabled) { color: var(--accent-2); border-color: rgba(65,205,82,.35); }
+  .pill.run:disabled { color: var(--text-3); cursor: not-allowed; opacity: .6; }
+  .real-window { width: min(560px, 100%); background: #1b1d21; }
+  .real-window .titlebar { color: #8b93a0; border-bottom-color: rgba(255,255,255,.08); }
+  .real-window .lights i { background: rgba(255,255,255,.18); }
+  .real-surface { height: 340px; border-radius: 0 0 12px 12px; overflow: hidden; }
+  .lab { font-size: 12px; font-weight: 600; color: var(--accent-2); margin-right: 92px; }
+  .lab:hover { text-decoration: underline; }
 
   .stage {
     flex: 1;
@@ -251,7 +298,7 @@
   }
   .tabs button:hover { color: var(--text-2); }
   .tabs button.sel { color: var(--text); border-bottom-color: var(--accent); }
-  .tab-hint { margin-left: auto; font-size: 11.5px; color: var(--text-3); padding-right: 96px; }
+  .tab-hint { margin-left: auto; font-size: 11.5px; color: var(--text-3); padding-right: 16px; }
 
   @media (max-width: 1100px) {
     .playground { grid-template-columns: 1fr; grid-template-areas: 'stage' 'props' 'code' 'console'; }

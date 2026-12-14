@@ -2,7 +2,7 @@
 import '../styles/global.css';
 import '../replicas/qt-styles.css';
 import { getCollection } from 'astro:content';
-import { categories, totalComponents } from '../lib/catalog';
+import { categories } from '../lib/catalog';
 import { url } from '../lib/url';
 import Search from '../components/Search.svelte';
 
@@ -25,6 +25,8 @@ const searchIndex = categories.flatMap((c) =>
   })),
 );
 const path = Astro.url.pathname.replace(/\/$/, '');
+const canonical = new URL(Astro.url.pathname, Astro.site).href;
+const ogImage = new URL(url('/og.png'), Astro.site).href;
 ---
 
 <!doctype html>
@@ -34,6 +36,17 @@ const path = Astro.url.pathname.replace(/\/$/, '');
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
     <link rel="icon" type="image/svg+xml" href={url('/favicon.svg')} />
+    <link rel="canonical" href={canonical} />
+    <meta name="theme-color" content="#07090d" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Qt Quick Gallery" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
     <title>{title}</title>
   </head>
   <body>
@@ -55,12 +68,15 @@ const path = Astro.url.pathname.replace(/\/$/, '');
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="8" height="16" rx="2" /><rect x="13" y="4" width="8" height="16" rx="2" /></svg>
           Compare styles
         </a>
+        <a class:list={['top-link', { active: path === url('/lab') }]} href={url('/lab')}>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3" /></svg>
+          QML Lab
+        </a>
         {categories.map((c) => (
           <details open={c.items.some((i) => i.slug === current) || c.items.some((i) => available.has(i.slug))}>
             <summary>
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d={c.icon} /></svg>
               {c.title}
-              <span class="n">{c.items.filter((i) => available.has(i.slug)).length}/{c.items.length}</span>
             </summary>
             <ul>
               {c.items.map((i) =>
@@ -78,7 +94,12 @@ const path = Astro.url.pathname.replace(/\/$/, '');
           </details>
         ))}
       </nav>
-      <div class="side-foot">{entries.length} of {totalComponents} components written</div>
+      <div class="side-foot">
+        <a href="https://github.com/MahmoudAlsonbaty/Qt-Gallery" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.1c-3.3.7-4-1.4-4-1.4-.6-1.4-1.4-1.8-1.4-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.3 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/></svg>
+          Source on GitHub
+        </a>
+      </div>
     </aside>
 
     <button class="menu-btn" aria-label="Open navigation" onclick="document.body.classList.toggle('nav-open')">
@@ -88,8 +109,12 @@ const path = Astro.url.pathname.replace(/\/$/, '');
     <main>
       <slot />
       <footer>
-        Built for learning Qt Quick · Replicas approximate each style; the real-QML runner shows the exact rendering ·
-        <a href="https://doc.qt.io/qt-6/qtquickcontrols-index.html">Qt docs</a>
+        <span>Qt Quick Gallery · an interactive reference for Qt 6 QML</span>
+        <span>
+          Previews are web replicas of each Qt style; <b>Run real QML</b> renders the snippet with Qt itself.{' · '}
+          <a href="https://doc.qt.io/qt-6/qtquickcontrols-index.html" target="_blank" rel="noopener">Qt docs</a>{' · '}
+          <a href="https://github.com/MahmoudAlsonbaty/Qt-Gallery" target="_blank" rel="noopener">GitHub</a>
+        </span>
       </footer>
     </main>
 
@@ -119,7 +144,7 @@ const path = Astro.url.pathname.replace(/\/$/, '');
       .logo { display: grid; filter: drop-shadow(0 0 12px rgba(65,205,82,.35)); }
       .sidebar nav { flex: 1; overflow-y: auto; margin: 0 -6px; padding: 0 6px; scrollbar-width: thin; scrollbar-color: #222a35 transparent; }
       .top-link {
-        display: flex; align-items: center; gap: 9px; padding: 7px 10px; margin-bottom: 8px;
+        display: flex; align-items: center; gap: 9px; padding: 7px 10px; margin-bottom: 2px;
         font-size: 13.5px; font-weight: 500; color: var(--text-2); border-radius: 8px;
       }
       .top-link:hover, .top-link.active { color: var(--text); background: rgba(255,255,255,.05); }
@@ -143,10 +168,16 @@ const path = Astro.url.pathname.replace(/\/$/, '');
       .sidebar li a.active { color: var(--accent-2); background: rgba(65,205,82,.09); box-shadow: inset 2px 0 0 var(--accent); }
       .sidebar li a.learned::after { content: '✓'; font-size: 11px; color: var(--accent); }
       .sidebar li .soon { color: #3f4957; cursor: default; }
-      .side-foot { font-size: 11.5px; color: var(--text-3); padding: 8px 10px 0; border-top: 1px solid var(--line); }
+      .side-foot { font-size: 12px; padding: 10px 10px 0; border-top: 1px solid var(--line); }
+      .side-foot a { display: inline-flex; align-items: center; gap: 7px; color: var(--text-3); }
+      .side-foot a:hover { color: var(--text); }
 
       main { margin-left: var(--sidebar); padding: 34px clamp(20px, 4vw, 56px) 40px; max-width: 1500px; }
-      footer { margin-top: 80px; padding-top: 20px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--text-3); }
+      footer {
+        display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 24px;
+        margin-top: 80px; padding-top: 20px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--text-3);
+      }
+      footer b { color: var(--text-2); font-weight: 500; }
       footer a { color: var(--text-2); }
 
       .menu-btn { display: none; }
