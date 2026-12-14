@@ -19,10 +19,11 @@ const previewValues: Record<string, Record<string, unknown>> = {
     boundsBehavior: 'DragAndOvershootBounds', interactive: true,
   },
 };
-const order = ['button', 'slider', 'listview'];
+const order = ['button', 'slider', 'listview', 'checkbox', 'switch', 'spinbox', 'radiobutton', 'progressbar', 'busyindicator', 'pane'];
+const rank = (id: string) => (order.includes(id) ? order.indexOf(id) : order.length);
 const cards = entries
   .slice()
-  .sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
+  .sort((a, b) => rank(a.id) - rank(b.id))
   .map((e) => ({
     name: e.data.name,
     replica: e.data.replica,

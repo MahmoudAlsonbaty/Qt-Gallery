@@ -1,0 +1,122 @@
+---
+name: SpinBox
+module: QtQuick.Controls
+category: input
+since: "6.0"
+inherits: Control
+summary: Picks a whole number with − and + buttons, the arrow keys, the wheel or by typing.
+replica: SpinBox
+props:
+  - { name: from, type: int, default: 0, qt: 0, min: -1000, max: 1000, step: 1, group: Range, doc: "The lowest value." }
+  - { name: to, type: int, default: 100, qt: 99, min: -1000, max: 10000, step: 1, group: Range, doc: "The highest value. Qt's default is 99, not 100." }
+  - { name: value, type: int, default: 25, qt: 0, min: -1000, max: 10000, step: 1, live: true, group: Range, doc: "The current value. Always an integer, see `decimals` for fractions. Press +/− and watch it change." }
+  - { name: stepSize, type: int, default: 1, qt: 1, min: 1, max: 100, group: Range, doc: "How much one click or arrow-key press adds or removes." }
+  - { name: decimals, type: int, default: 0, min: 0, max: 3, virtual: true, group: Range, doc: "Not a Qt property. It adds the textFromValue/valueFromText pair that makes an integer SpinBox show decimals: value 1250 with 2 decimals reads 12.50." }
+  - { name: editable, type: bool, default: false, qt: false, group: Editing, doc: "Lets the user type a number. Press Enter or click away to commit it." }
+  - { name: live, type: bool, default: false, qt: false, since: "6.6", group: Editing, doc: "With editable on, update `value` on every keystroke instead of on Enter. Turn both on and type." }
+  - { name: wrap, type: bool, default: false, qt: false, group: Behaviour, doc: "Going past `to` jumps to `from`, and the other way round. Without it, the button at the end is disabled." }
+  - { name: wheelEnabled, type: bool, default: false, qt: false, group: Behaviour, doc: "From Control. Scrolling the mouse wheel over the SpinBox changes the value." }
+  - { name: enabled, type: bool, default: true, qt: true, group: Behaviour, doc: "A disabled SpinBox shows its value but ignores input." }
+  - { name: font.pixelSize, type: int, default: 14, qt: 14, min: 9, max: 28, group: Look, doc: "The number's size. Only written once changed." }
+signals:
+  - { name: valueModified, doc: "The user changed the value with a button, a key, the wheel or by typing. It does not fire when code sets `value`." }
+  - { name: valueChanged, doc: "The change signal of `value`. It fires for user and code changes alike." }
+parts:
+  - { name: background, doc: "The frame behind everything." }
+  - { name: contentItem, doc: "The text in the middle. It is a TextInput, so it's editable when `editable` is true." }
+  - { name: down.indicator, doc: "The − button. Reach it as `down.indicator`; `down.pressed` tells you if it's held." }
+  - { name: up.indicator, doc: "The + button, `up.indicator` and `up.pressed`." }
+body: |
+  ?decimals!=0: property int decimals: {{decimals}}
+  ?decimals!=0: textFromValue: function(value, locale) {
+  ?decimals!=0:     return Number(value / Math.pow(10, decimals)).toLocaleString(locale, 'f', decimals)
+  ?decimals!=0: }
+  ?decimals!=0: valueFromText: function(text, locale) {
+  ?decimals!=0:     return Math.round(Number.fromLocaleString(locale, text) * Math.pow(10, decimals))
+  ?decimals!=0: }
+  ?decimals!=0:
+  onValueModified: console.log("value", value)
+related: [Slider, Dial, TextField, Tumbler]
+---
+
+## How it works
+
+A `SpinBox` holds an **integer** `value` between `from` and `to`. The user can change it with:
+
+- the **−** and **+** buttons (hold one down and it repeats),
+- the **↑ / ↓** keys and Page Up / Page Down,
+- the **mouse wheel**, once `wheelEnabled` is on,
+- **typing**, once `editable` is on.
+
+Each of those changes the value by `stepSize` and emits `valueModified`. The readout under the playground SpinBox shows `value` next to `displayText`, which is the text actually drawn.
+
+<div class="callout tip"><span>💡</span><p>Try this: set <code>value</code> to 100 (the end of the range). The + button goes grey. Now turn on <code>wrap</code> and press + again: the value jumps back to <code>from</code>.</p></div>
+
+## Decimals: the textFromValue trick
+
+`value` is always an `int`. To show decimals, keep an integer that counts the smallest unit, and convert it for display with two functions:
+
+- **`textFromValue(value, locale)`** turns the integer into the text you see.
+- **`valueFromText(text, locale)`** turns what the user typed back into an integer.
+
+Set `decimals` to 2 in the playground and press + a few times. The value goes 25, 26, 27 while the box shows 0.25, 0.26, 0.27. Look at the snippet to see the two functions it adds. To make the steps bigger, raise `stepSize` and `to` with it: `to: 10000` with 2 decimals means up to 100.00.
+
+Use the `locale` argument, as the snippet does, so a German user sees `12,50` and can type a comma.
+
+## Typing: editable and live
+
+With `editable: true` the number becomes a text field:
+
+- By default `value` only updates when the user presses **Enter** or the field loses focus.
+- With **`live: true`** (Qt 6.6+) it updates on every keystroke that forms a valid number.
+
+Turn both on and type in the playground to see the difference in the console. If you need to support Qt before 6.6, read `contentItem.text` in `onTextEdited` instead.
+
+<div class="callout warn"><span>⚠</span><p>An editable SpinBox with custom <code>textFromValue</code> also needs a <code>validator</code>, such as a <code>DoubleValidator</code>. Without it, the default <code>IntValidator</code> rejects the decimal point the user types.</p></div>
+
+## valueModified vs valueChanged
+
+Like Slider's `moved`, **`valueModified`** only fires for **user** input. **`onValueChanged`** fires for every change, including bindings. Write back to your model in `onValueModified` so a model update doesn't trigger another write.
+
+## Customizing the look
+
+The two buttons are reached through grouped properties, `up` and `down`:
+
+```qml
+SpinBox {
+    id: control
+    from: 0; to: 10
+
+    up.indicator: Rectangle {
+        x: control.width - width
+        height: control.height; implicitWidth: 40
+        color: control.up.pressed ? "#2b3644" : "#1d2530"
+        Text { anchors.centerIn: parent; text: "+"; color: "#41cd52"; font.pixelSize: 20 }
+    }
+    down.indicator: Rectangle {
+        height: control.height; implicitWidth: 40
+        color: control.down.pressed ? "#2b3644" : "#1d2530"
+        Text { anchors.centerIn: parent; text: "−"; color: "#41cd52"; font.pixelSize: 20 }
+    }
+    contentItem: TextInput {
+        text: control.displayText
+        font: control.font
+        color: "#e6edf3"
+        horizontalAlignment: Qt.AlignHCenter
+        verticalAlignment: Qt.AlignVCenter
+        readOnly: !control.editable
+        validator: control.validator
+        inputMethodHints: Qt.ImhFormattedNumbersOnly
+    }
+    background: Rectangle { implicitWidth: 140; color: "#0f141a"; border.color: "#2b3644" }
+}
+```
+
+Keep `text: control.displayText`, `readOnly: !control.editable` and `validator: control.validator` in your `contentItem`, or typing and `textFromValue` stop working.
+
+## Common pitfalls
+
+- **The value stops at 99:** `to` defaults to **99**.
+- **`value: 2.5` becomes 2:** `value` is an int. Use the decimals pattern above.
+- **The mouse wheel does nothing:** set `wheelEnabled: true`.
+- **A typed value is lost:** the user didn't press Enter, and focus never left the field. Use `live: true` on Qt 6.6+.

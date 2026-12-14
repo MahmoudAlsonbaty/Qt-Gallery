@@ -1,0 +1,100 @@
+---
+name: ProgressBar
+module: QtQuick.Controls
+category: indicators
+since: "6.0"
+inherits: Control
+summary: Shows how far along a task is, or that it's working when you can't tell how far.
+replica: ProgressBar
+props:
+  - { name: from, type: real, default: 0, qt: 0, min: -100, max: 100, step: 1, group: Range, doc: "The value that means 0% done." }
+  - { name: to, type: real, default: 100, qt: 1, min: -100, max: 1000, step: 1, group: Range, doc: "The value that means 100% done. Qt's default is 1.0, so a ProgressBar fed percentages needs `to: 100`." }
+  - { name: value, type: real, default: 40, qt: 0, min: -100, max: 1000, step: 0.5, live: true, group: Range, doc: "How far along the task is, between from and to. Press Simulate a download under the bar to watch it move." }
+  - { name: indeterminate, type: bool, default: false, qt: false, group: Range, doc: "For when you don't know how long it'll take: the bar animates back and forth and `value` is ignored." }
+  - { name: enabled, type: bool, default: true, qt: true, group: Look, doc: "A disabled bar is drawn dimmed. It still shows the value." }
+  - { name: width, type: int, default: 200, qt: 200, min: 80, max: 360, group: Look, doc: "The implicit width is 200 in the Basic style. In a layout, use `Layout.fillWidth: true` instead." }
+  - { name: palette.dark, type: color, default: "#353637", qt: "#353637", group: Look, doc: "The bar colour in the Basic style. Material uses `Material.accent` and Universal `Universal.accent` instead, so switch styles to see this only affect Basic." }
+  - { name: LayoutMirroring.enabled, type: bool, default: false, qt: false, group: Look, doc: "Right-to-left layout: the bar fills from the right and `visualPosition` counts down." }
+signals:
+  - { name: valueChanged, doc: "ProgressBar has no signals of its own; this is the change signal of `value`." }
+parts:
+  - { name: background, doc: "The track." }
+  - { name: contentItem, doc: "The filled bar. Size it with `visualPosition`." }
+related: [BusyIndicator, Slider, ScrollBar]
+---
+
+## How it works
+
+A `ProgressBar` is display only: the user can't change it. You set `value`, and it works out a **`position`** from `0.0` to `1.0`:
+
+```
+position = (value - from) / (to - from)
+```
+
+The readout under the playground bar shows `position` and `visualPosition`. Press **Simulate a download** to watch `value` climb from `from` to `to`, then try setting `from` to 50: the bar stays empty until the value passes 50.
+
+<div class="callout tip"><span>💡</span><p>The default range is <b>0 to 1</b>. If you set <code>value: 40</code> without changing <code>to</code>, the bar is simply full. Set <code>to: 100</code> whenever you work in percentages.</p></div>
+
+## Determinate or indeterminate
+
+| Mode | Use it when | What to set |
+|---|---|---|
+| **Determinate** | You know how much is done: bytes downloaded, files copied | `value`, with `from` and `to` |
+| **Indeterminate** | You don't: waiting for a server, scanning | `indeterminate: true` |
+
+A common pattern is to start indeterminate and switch once the size is known:
+
+```qml
+ProgressBar {
+    from: 0
+    to: download.totalBytes
+    value: download.receivedBytes
+    indeterminate: download.totalBytes <= 0
+}
+```
+
+If it's just "something is happening" with no bar needed, a **BusyIndicator** is lighter.
+
+## Smooth movement
+
+`value` jumps to each new number. For a smoother look, animate it:
+
+```qml
+ProgressBar {
+    to: 100
+    value: task.percent
+    Behavior on value { NumberAnimation { duration: 250 } }
+}
+```
+
+## Customizing the look
+
+```qml
+ProgressBar {
+    id: control
+    to: 100; value: 40
+
+    background: Rectangle {
+        implicitWidth: 240; implicitHeight: 8
+        radius: 4
+        color: "#1d2530"
+    }
+    contentItem: Item {
+        implicitWidth: 240; implicitHeight: 8
+        Rectangle {
+            width: control.visualPosition * parent.width
+            height: parent.height
+            radius: 4
+            color: "#41cd52"
+        }
+    }
+}
+```
+
+Size the filled part with **`visualPosition`**, not `position`, so it fills from the right in right-to-left layouts. An indeterminate custom bar needs its own animation in `contentItem`, since `visualPosition` doesn't change.
+
+## Common pitfalls
+
+- **The bar is always full:** `to` is still 1.0.
+- **The bar fills the wrong way in Arabic or Hebrew:** you used `position`. Use `visualPosition`.
+- **`palette.dark` doesn't change the colour:** each style picks its own colour. In Material, set `Material.accent`.

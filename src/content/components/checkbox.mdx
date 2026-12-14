@@ -1,0 +1,122 @@
+---
+name: CheckBox
+module: QtQuick.Controls
+category: buttons
+since: "6.0"
+inherits: AbstractButton
+summary: An on/off option the user can tick. It can also show a third, partially checked state.
+replica: CheckBox
+props:
+  - { name: text, type: string, default: "Enable notifications", qt: "", doc: "The label next to the box. Clicking the label toggles the box too, because both are part of the same control." }
+  - { name: checkState, type: enum, default: Unchecked, qt: Unchecked, prefix: "Qt.", options: [Unchecked, PartiallyChecked, Checked], live: true, group: State, doc: "The full state. Click the box and watch it change. `checked` is just `checkState === Qt.Checked`, so read checkState when you care about the partial state." }
+  - { name: tristate, type: bool, default: false, qt: false, group: State, doc: "Lets the user click through PartiallyChecked as well: Unchecked → Partially → Checked → Unchecked. When false, code can still set PartiallyChecked; a click then goes to Checked." }
+  - { name: checkable, type: bool, default: true, qt: true, group: State, doc: "Set it to false and clicks no longer change the state, though `clicked` still fires. Useful for a read-only box driven entirely by code." }
+  - { name: enabled, type: bool, default: true, qt: true, group: State, doc: "A disabled CheckBox is dimmed, ignores clicks and can't take focus." }
+  - { name: down, type: bool, default: false, qt: false, group: State, doc: "Normally follows `pressed`. Writing it forces the pressed look, which helps when you test a custom style." }
+  - { name: spacing, type: int, default: 6, qt: 6, min: 0, max: 40, group: Look, doc: "The gap between the indicator and the text, in pixels. The default comes from the style." }
+  - { name: font.pixelSize, type: int, default: 14, qt: 14, min: 9, max: 28, group: Look, doc: "Label size. The real default comes from the style's font; this line is only written once you change it." }
+  - { name: LayoutMirroring.enabled, type: bool, default: false, qt: false, group: Look, doc: "An attached property that flips the layout for right-to-left languages: the box moves to the right of the text." }
+signals:
+  - { name: clicked, doc: "A full press and release. It fires even when `checkable` is false." }
+  - { name: toggled, doc: "`checked` changed because of the user. Going to or from PartiallyChecked without touching Checked does not count." }
+  - { name: checkStateChanged, doc: "Any change to `checkState`, from the user or from code." }
+parts:
+  - { name: indicator, doc: "The box with the tick. Replace it to draw your own box." }
+  - { name: contentItem, doc: "The label. It is offset by the indicator's width plus `spacing`." }
+body: |
+  onCheckStateChanged: console.log("checkState", checkState)
+related: [Switch, RadioButton, Button, ButtonGroup]
+---
+
+import TristateRecipe from '../../recipes/TristateRecipe.svelte';
+
+## How it works
+
+A `CheckBox` is a checkable **AbstractButton**, so it shares `text`, `clicked`, `toggled`, `pressed` and `down` with Button. What it adds is a **third state**. Instead of only `checked`, it stores a `checkState`:
+
+| checkState | `checked` | Typical meaning |
+|---|---|---|
+| `Qt.Unchecked` | `false` | Off |
+| `Qt.PartiallyChecked` | `false` | Some of the items below are on |
+| `Qt.Checked` | `true` | On |
+
+<div class="callout tip"><span>💡</span><p>Try this: set <code>checkState</code> to <b>PartiallyChecked</b> from the panel, leave <code>tristate</code> off, then click the box. It goes straight to Checked. Now turn <code>tristate</code> on and click a few times: the box cycles through all three states.</p></div>
+
+## tristate vs PartiallyChecked
+
+People often mix these two up:
+
+- **`checkState: Qt.PartiallyChecked`** is a state that *code* can always set, whatever `tristate` is.
+- **`tristate: true`** only decides whether a *click* is allowed to land on that state.
+
+So a "select all" box almost always has `tristate: false`. The partial state comes from its children, and a click should mean "all on" or "all off", never "partial".
+
+<TristateRecipe client:visible />
+
+The `ButtonGroup` with `exclusive: false` does the counting: its own `checkState` is Checked, Unchecked or PartiallyChecked depending on its buttons, and setting it checks or unchecks all of them. Click the parent and each child in the recipe to see both directions.
+
+## Choosing the next state yourself
+
+`nextCheckState` is a function property you can override to change what a click does. For example, a box that never goes back to Unchecked:
+
+```qml
+CheckBox {
+    tristate: true
+    nextCheckState: function() {
+        return checkState === Qt.Checked ? Qt.PartiallyChecked : Qt.Checked
+    }
+}
+```
+
+## Signals
+
+Click the box with the console open:
+
+- **`clicked`** fires for every click, even with `checkable: false`.
+- **`toggled`** fires only when `checked` actually flips. With `tristate` on, going from Unchecked to PartiallyChecked flips nothing, so there's no `toggled`.
+- **`checkStateChanged`** fires for every state change, from the user or from code. If you want to react to all three states, this is the one to use.
+
+## Customizing the look
+
+```qml
+CheckBox {
+    id: control
+    text: "Custom"
+
+    indicator: Rectangle {
+        implicitWidth: 22; implicitHeight: 22
+        x: control.leftPadding
+        y: (control.height - height) / 2
+        radius: 5
+        color: control.checkState === Qt.Unchecked ? "transparent" : "#41cd52"
+        border.color: control.down ? "#7ee08a" : "#41cd52"
+
+        Rectangle {        // the dash for PartiallyChecked
+            visible: control.checkState === Qt.PartiallyChecked
+            anchors.centerIn: parent
+            width: 10; height: 2; color: "white"
+        }
+        Text {             // the tick for Checked
+            visible: control.checkState === Qt.Checked
+            anchors.centerIn: parent
+            text: "✓"; color: "white"; font.bold: true
+        }
+    }
+
+    contentItem: Text {
+        text: control.text
+        font: control.font
+        color: "#e6edf3"
+        verticalAlignment: Text.AlignVCenter
+        leftPadding: control.indicator.width + control.spacing
+    }
+}
+```
+
+Notice the `leftPadding` on the label: when you replace `contentItem`, you have to leave room for the indicator yourself.
+
+## Common pitfalls
+
+- **Binding `checked` breaks after a click:** clicking writes `checkState`, which replaces a binding such as `checked: model.done`. Write back to the model in `onToggled` instead of relying on the binding.
+- **`checked` is false but the box shows a dash:** that's PartiallyChecked. Read `checkState` when the partial state matters.
+- **The label overlaps a custom indicator:** add `leftPadding: indicator.width + spacing` to your `contentItem`.

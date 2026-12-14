@@ -1,0 +1,111 @@
+---
+name: RadioButton
+module: QtQuick.Controls
+category: buttons
+since: "6.0"
+inherits: AbstractButton
+summary: One choice out of several. Checking one unchecks its siblings automatically.
+replica: RadioButton
+props:
+  - { name: text, type: string, default: "Option A", qt: "", doc: "The label. The two dimmed buttons below it are its siblings, there so you can see the exclusive behaviour." }
+  - { name: checked, type: bool, default: true, qt: false, live: true, group: State, doc: "Whether this option is selected. Click a sibling and watch it turn false." }
+  - { name: autoExclusive, type: bool, default: true, qt: true, group: State, doc: "RadioButton turns this on for you: checking one button unchecks the others with the same parent. Turn it off and they all act like independent toggles." }
+  - { name: checkable, type: bool, default: true, qt: true, group: State, doc: "Set by RadioButton. When false, clicks don't select it, but `clicked` still fires." }
+  - { name: enabled, type: bool, default: true, qt: true, group: State, doc: "A disabled option is dimmed and can't be picked. Its siblings still work." }
+  - { name: down, type: bool, default: false, qt: false, group: State, doc: "Forces the pressed look." }
+  - { name: spacing, type: int, default: 6, qt: 6, min: 0, max: 40, group: Look, doc: "The gap between the circle and the text." }
+  - { name: font.pixelSize, type: int, default: 14, qt: 14, min: 9, max: 28, group: Look, doc: "Label size. Only written once changed." }
+  - { name: LayoutMirroring.enabled, type: bool, default: false, qt: false, group: Look, doc: "Right-to-left layout: the circle moves to the right of the text." }
+signals:
+  - { name: clicked, doc: "Every click, including a click on an option that's already selected." }
+  - { name: toggled, doc: "`checked` changed because of the user. It fires on the newly selected button and on the one that lost its selection." }
+parts:
+  - { name: indicator, doc: "The circle with the dot." }
+  - { name: contentItem, doc: "The label." }
+body: |
+  onToggled: if (checked) console.log("picked", text)
+related: [CheckBox, Switch, ButtonGroup, ComboBox]
+---
+
+## How it works
+
+A `RadioButton` is a checkable **AbstractButton** with `autoExclusive: true`. That one property gives you the whole "pick one" behaviour:
+
+- Buttons are grouped by their **parent item**: every RadioButton directly inside the same `Column`, `Row` or `Layout` is in the same group.
+- Checking one unchecks the others.
+- Clicking a button that is **already checked** does nothing. The only way to change the choice is to pick another one.
+
+<div class="callout tip"><span>💡</span><p>Try this: click the dimmed siblings and watch <code>checked</code> on the main button turn off in the panel. Then turn <code>autoExclusive</code> off and click again: now every button toggles on its own, and you can even uncheck one by clicking it.</p></div>
+
+## Grouping by parent or by ButtonGroup
+
+Grouping by parent is usually enough:
+
+```qml
+Column {
+    RadioButton { text: "Small";  checked: true }
+    RadioButton { text: "Medium" }
+    RadioButton { text: "Large" }
+}
+```
+
+When the buttons don't share a parent, for instance in a `GridLayout` with other controls or created by a `Repeater` in different places, put them in a **ButtonGroup** instead:
+
+```qml
+ButtonGroup { id: sizeGroup }
+
+RadioButton { text: "Small";  ButtonGroup.group: sizeGroup; checked: true }
+RadioButton { text: "Medium"; ButtonGroup.group: sizeGroup }
+
+Label { text: "Picked: " + sizeGroup.checkedButton.text }
+```
+
+`ButtonGroup.checkedButton` gives you the selected one directly, so you don't need an `onToggled` on each button.
+
+## Reading the choice
+
+Each button tells you about its own state. For the group as a whole, pick one:
+
+- **`ButtonGroup.checkedButton`**: the button object. Good for reading `text` or a custom property.
+- **`onToggled`** on each button with `if (checked)`: good when each choice runs different code. Remember `toggled` fires on the button losing its selection too, so check `checked`.
+
+## Customizing the look
+
+```qml
+RadioButton {
+    id: control
+    text: "Custom"
+
+    indicator: Rectangle {
+        implicitWidth: 22; implicitHeight: 22
+        x: control.leftPadding
+        y: (control.height - height) / 2
+        radius: 11
+        color: "transparent"
+        border.color: control.checked ? "#41cd52" : "#3a4654"
+        border.width: 2
+
+        Rectangle {
+            anchors.centerIn: parent
+            width: 10; height: 10; radius: 5
+            color: "#41cd52"
+            scale: control.checked ? 1 : 0
+            Behavior on scale { NumberAnimation { duration: 120 } }
+        }
+    }
+
+    contentItem: Text {
+        text: control.text
+        font: control.font
+        color: "#e6edf3"
+        verticalAlignment: Text.AlignVCenter
+        leftPadding: control.indicator.width + control.spacing
+    }
+}
+```
+
+## Common pitfalls
+
+- **Two groups behave as one:** they share a parent. Wrap each group in its own `Column`, or use separate `ButtonGroup`s.
+- **Nothing is selected at start:** RadioButtons start unchecked. Set `checked: true` on the default option.
+- **You can't uncheck the last button:** that's by design. Add a "None" option if "nothing" is a valid answer.

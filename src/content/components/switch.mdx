@@ -1,0 +1,112 @@
+---
+name: Switch
+module: QtQuick.Controls
+category: buttons
+since: "6.0"
+inherits: AbstractButton
+summary: An on/off toggle you click or slide, for settings that apply straight away.
+replica: Switch
+props:
+  - { name: text, type: string, default: "Wi-Fi", qt: "", doc: "The label beside the track." }
+  - { name: checked, type: bool, default: false, qt: false, live: true, group: State, doc: "On or off. Click the switch or drag its handle across and this flips." }
+  - { name: checkable, type: bool, default: true, qt: true, group: State, doc: "Switch sets this to true for you. Turn it off and the handle won't move; `clicked` still fires." }
+  - { name: enabled, type: bool, default: true, qt: true, group: State, doc: "A disabled Switch is dimmed and can't be toggled." }
+  - { name: down, type: bool, default: false, qt: false, group: State, doc: "Forces the pressed look. In Material the handle grows while pressed." }
+  - { name: spacing, type: int, default: 6, qt: 6, min: 0, max: 40, group: Look, doc: "The gap between the track and the text." }
+  - { name: font.pixelSize, type: int, default: 14, qt: 14, min: 9, max: 28, group: Look, doc: "Label size. Only written to the snippet once changed." }
+  - { name: LayoutMirroring.enabled, type: bool, default: false, qt: false, group: Look, doc: "Right-to-left layout: the track moves to the right and `visualPosition` runs backwards. Watch the readout under the switch." }
+signals:
+  - { name: toggled, doc: "`checked` changed because of the user, by a click or a drag." }
+  - { name: clicked, doc: "A click. A drag across the track is not a click, so it emits `toggled` without `clicked`." }
+  - { name: pressed, doc: "The pointer went down on the switch." }
+  - { name: released, doc: "The pointer was released." }
+parts:
+  - { name: indicator, doc: "The track and the handle. The handle is positioned with `visualPosition`." }
+  - { name: contentItem, doc: "The label." }
+body: |
+  onToggled: console.log("checked", checked)
+related: [CheckBox, RadioButton, Button, DelayButton]
+---
+
+## How it works
+
+A `Switch` is a checkable **AbstractButton** drawn as a track with a handle. You can toggle it two ways:
+
+- **Click** anywhere on it. You get `pressed`, `released`, `toggled` and `clicked`.
+- **Drag** the handle across. You get `pressed`, `released` and `toggled`, but **no `clicked`**. Try both with the console open.
+
+Under the hood it has two numbers you can read in your own `indicator`:
+
+- **`position`**: `0.0` (off) to `1.0` (on). While you drag it follows the pointer, so it can be anything in between.
+- **`visualPosition`**: the same, but flipped in right-to-left layouts.
+
+The readout under the playground switch shows both. Drag slowly, then turn on `LayoutMirroring.enabled` and drag again.
+
+<div class="callout tip"><span>💡</span><p>Let go of the handle before it passes the middle and it snaps back. Past the middle, it flips. That's the `position > 0.5` rule the real control uses.</p></div>
+
+## Switch or CheckBox?
+
+They store the same thing, so pick by meaning:
+
+| Use a | When |
+|---|---|
+| **Switch** | The change takes effect **immediately**: Wi-Fi on, dark mode on. |
+| **CheckBox** | The choice is **applied later**, with an OK or Save button, or there's a list of options. |
+| **CheckBox** | You need a **partial** state. Switch has no `checkState`. |
+
+## Reacting to changes
+
+Use `onToggled` for user changes and `onCheckedChanged` when you also need changes from code:
+
+```qml
+Switch {
+    text: "Dark mode"
+    checked: settings.darkMode            // read from your settings
+    onToggled: settings.darkMode = checked // write back only on user action
+}
+```
+
+Writing back in `onToggled` instead of `onCheckedChanged` avoids a loop when `settings.darkMode` changes from somewhere else.
+
+## Customizing the look
+
+```qml
+Switch {
+    id: control
+    text: "Custom"
+
+    indicator: Rectangle {
+        implicitWidth: 48; implicitHeight: 26
+        x: control.leftPadding
+        y: (control.height - height) / 2
+        radius: 13
+        color: control.checked ? "#41cd52" : "#1d2530"
+        border.color: control.checked ? "#41cd52" : "#3a4654"
+
+        Rectangle {
+            // visualPosition moves the handle, including while dragging
+            x: 3 + control.visualPosition * (parent.width - width - 6)
+            y: 3
+            width: 20; height: 20; radius: 10
+            color: control.down ? "#cfd8e3" : "white"
+            Behavior on x { enabled: !control.pressed; NumberAnimation { duration: 120 } }
+        }
+    }
+
+    contentItem: Text {
+        text: control.text
+        font: control.font
+        color: "#e6edf3"
+        verticalAlignment: Text.AlignVCenter
+        leftPadding: control.indicator.width + control.spacing
+    }
+}
+```
+
+The `Behavior` is turned off while pressed, so the handle follows your finger exactly during a drag and only animates when it snaps.
+
+## Common pitfalls
+
+- **`onClicked` misses changes:** dragging the handle doesn't click. Use `onToggled`.
+- **The handle jumps instead of sliding:** you placed it with `checked ? ... : ...`. Use `visualPosition` so dragging works.
+- **The binding to `checked` breaks:** like every checkable button, user input writes `checked`. Update your model in `onToggled`.

@@ -1,12 +1,26 @@
 import type { Component } from 'svelte';
 import Button from './Button.svelte';
+import CheckBox from './CheckBox.svelte';
+import RadioButton from './RadioButton.svelte';
+import Switch from './Switch.svelte';
 import Slider from './Slider.svelte';
+import SpinBox from './SpinBox.svelte';
+import ProgressBar from './ProgressBar.svelte';
+import BusyIndicator from './BusyIndicator.svelte';
 import ListView from './ListView.svelte';
+import Pane from './Pane.svelte';
 
 // Map a component's `replica` field to its Svelte implementation.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const replicas: Record<string, Component<any>> = {
   Button,
+  CheckBox,
+  RadioButton,
+  Switch,
   Slider,
+  SpinBox,
+  ProgressBar,
+  BusyIndicator,
   ListView,
+  Pane,
 };

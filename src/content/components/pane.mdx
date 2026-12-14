@@ -1,0 +1,134 @@
+---
+name: Pane
+module: QtQuick.Controls
+category: containers
+since: "6.0"
+inherits: Control
+summary: A plain background in the style's colours that adds padding around its children.
+replica: Pane
+props:
+  - { name: padding, type: int, default: 12, qt: 12, min: 0, max: 48, group: Padding, doc: "The space on all four sides between the background and the content. 12 in the Basic, Material and Universal styles. Turn on Anatomy to see the band it leaves." }
+  - { name: horizontalPadding, type: int, default: -1, qt: -1, min: -1, max: 48, group: Padding, doc: "Left and right together. Overrides `padding` for those sides. -1 here means not set, so it follows padding." }
+  - { name: verticalPadding, type: int, default: -1, qt: -1, min: -1, max: 48, group: Padding, doc: "Top and bottom together. Overrides `padding` for those sides. -1 means not set." }
+  - { name: leftPadding, type: int, default: -1, qt: -1, min: -1, max: 48, group: Padding, doc: "One side only. It wins over both horizontalPadding and padding. -1 means not set." }
+  - { name: rightPadding, type: int, default: -1, qt: -1, min: -1, max: 48, group: Padding, doc: "The right side only. -1 means not set." }
+  - { name: topPadding, type: int, default: -1, qt: -1, min: -1, max: 48, group: Padding, doc: "The top side only. Wins over verticalPadding and padding. -1 means not set." }
+  - { name: bottomPadding, type: int, default: -1, qt: -1, min: -1, max: 48, group: Padding, doc: "The bottom side only. -1 means not set." }
+  - { name: contentWidth, type: int, default: -1, qt: -1, min: -1, max: 400, group: Size, doc: "The width the Pane reserves for its content. By default it's the implicit width of its only child. Set it smaller than the content and the content spills out, unless `clip` is on." }
+  - { name: contentHeight, type: int, default: -1, qt: -1, min: -1, max: 300, group: Size, doc: "The same for height. -1 means it follows the child's implicit height." }
+  - { name: clip, type: bool, default: false, qt: false, group: Size, doc: "From Item. Cuts off anything drawn outside the Pane. Shrink contentWidth, then toggle this." }
+  - { name: palette.window, type: color, default: "#ffffff", qt: "#ffffff", group: Look, doc: "The background colour in the Basic and Fusion styles. Material uses `Material.background` and Universal `Universal.background`." }
+  - { name: enabled, type: bool, default: true, qt: true, group: Look, doc: "Disabling a Pane disables every control inside it too, because `enabled` is inherited by children." }
+signals:
+  - { name: implicitWidthChanged, doc: "The Pane's preferred width changed, because the padding or the content did. Layouts listen to this." }
+  - { name: availableWidthChanged, doc: "The width left for the content after padding changed." }
+parts:
+  - { name: background, doc: "The Rectangle that fills the whole Pane, padding included." }
+  - { name: contentItem, doc: "Where the children go, inset by the padding. Children are reparented into it automatically." }
+body: |
+  Column {
+      spacing: 6
+      Label { text: "Account"; font.bold: true }
+      Label { text: "Signed in as alex@example.com"; opacity: 0.6 }
+      Button { text: "Sign out" }
+  }
+related: [Frame, GroupBox, Page, ScrollView]
+---
+
+## How it works
+
+A `Pane` is the simplest container in Qt Quick Controls. It does two things:
+
+1. It draws a **background** in the style's window colour.
+2. It insets its children by the **padding**.
+
+That's it. Everything else comes from **Control**, the base type of every control. So what you learn here about padding, `contentItem` and implicit size applies to Button, Frame, Page and the rest.
+
+<div class="callout tip"><span>💡</span><p>A Pane is <b>invisible by default</b>: every style paints it in the same colour as the window behind it. The dashed outline in the playground is only a guide. Change <code>palette.window</code> to see the real background, or use a <b>Frame</b>, which adds a border.</p></div>
+
+## Padding and which one wins
+
+Control has seven padding properties. The more specific one always wins:
+
+| Side | Checked in this order |
+|---|---|
+| left | `leftPadding` → `horizontalPadding` → `padding` |
+| right | `rightPadding` → `horizontalPadding` → `padding` |
+| top | `topPadding` → `verticalPadding` → `padding` |
+| bottom | `bottomPadding` → `verticalPadding` → `padding` |
+
+Try it: set `padding` to 24, then `horizontalPadding` to 4, then `leftPadding` to 40. Each step overrides only its own sides. Turn on **Anatomy** to see the hatched padding band, and watch the readout under the Pane add it up.
+
+## Size: implicit, content and available
+
+A Pane works out how big it wants to be from its content:
+
+```
+implicitWidth  = leftPadding + contentWidth  + rightPadding
+implicitHeight = topPadding  + contentHeight + bottomPadding
+```
+
+- **`contentWidth`/`contentHeight`** default to the implicit size of the Pane's **only** child. With several children Qt can't guess, so give them a single parent such as a `Column` or `ColumnLayout`, as the snippet does.
+- **`availableWidth`/`availableHeight`** are what's left for the content once the Pane has its real size: `width - leftPadding - rightPadding`. Use them to size children: `width: parent.availableWidth`.
+
+Set `contentWidth` to 120 in the playground: the Pane shrinks, the text spills past its edge, and `implicitWidthChanged` fires. Then turn on `clip`.
+
+## Children go into contentItem
+
+You don't have to write `contentItem` yourself. Children you declare inside a Pane are moved into it for you:
+
+```qml
+Pane {
+    Label { text: "I end up in contentItem" }
+}
+```
+
+That's also why `anchors.fill: parent` in a child fills the padded area, not the whole Pane: the child's parent is the contentItem.
+
+## Pane, Frame, Page or Rectangle?
+
+| Use | When you want |
+|---|---|
+| **Pane** | A background and padding that follow the style and theme |
+| **Frame** | The same plus a border, for grouping controls visually |
+| **GroupBox** | A Frame with a title |
+| **Page** | A screen with an optional `header` and `footer` toolbar |
+| **Rectangle** | A fixed colour that ignores the style and theme |
+
+A Pane is also a good base for a whole screen: it picks up dark mode from the style for free, where a `Rectangle { color: "white" }` doesn't.
+
+## Shadows in Material
+
+The Material style can lift a Pane off the page with a shadow:
+
+```qml
+import QtQuick.Controls.Material
+
+Pane {
+    Material.elevation: 6        // 0 to 24; 0 means flat
+    Material.roundedScale: Material.MediumScale   // Qt 6.5+
+}
+```
+
+Only the Material style reads these attached properties. Other styles ignore them.
+
+## Customizing the look
+
+```qml
+Pane {
+    padding: 16
+    background: Rectangle {
+        color: "#121821"
+        radius: 12
+        border.color: "#2b3644"
+    }
+
+    Label { text: "A card"; color: "white" }
+}
+```
+
+## Common pitfalls
+
+- **The Pane collapses to just its padding:** it has several children and no single parent for them, so `contentWidth` is 0. Wrap them in a `Column` or a Layout.
+- **A child with `anchors.fill: parent` doesn't cover the edges:** it fills the contentItem, inside the padding. Set `padding: 0` if you want edge to edge.
+- **Clicking the Pane takes focus away from a TextField:** Pane uses `focusPolicy: Qt.ClickFocus` on purpose, so clicking empty space closes the on-screen keyboard. Set `focusPolicy: Qt.NoFocus` to stop it.

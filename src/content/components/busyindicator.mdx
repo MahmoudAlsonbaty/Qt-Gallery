@@ -1,0 +1,104 @@
+---
+name: BusyIndicator
+module: QtQuick.Controls
+category: indicators
+since: "6.0"
+inherits: Control
+summary: A spinner that says "working on it" while content loads.
+replica: BusyIndicator
+props:
+  - { name: running, type: bool, default: true, qt: true, live: true, group: State, doc: "Spins and shows when true; fades out when false. Press Fake a 2 s load to see it bound to a loading state." }
+  - { name: visible, type: bool, default: true, qt: true, group: State, doc: "From Item. Unlike running: false, hiding it skips the fade, and in a layout it gives up its space." }
+  - { name: enabled, type: bool, default: true, qt: true, group: State, doc: "A disabled indicator is drawn without colour." }
+  - { name: size, type: int, default: 48, min: 16, max: 120, virtual: true, group: Look, doc: "Not a Qt property: it writes width and height. The implicit size depends on the style, about 48 px." }
+  - { name: opacity, type: real, default: 1, qt: 1, min: 0, max: 1, step: 0.05, group: Look, doc: "From Item. Handy for a subtle overlay spinner." }
+  - { name: palette.dark, type: color, default: "#353637", qt: "#353637", group: Look, doc: "The dot colour in the Basic and Fusion styles. Material uses `Material.accent` instead." }
+signals:
+  - { name: runningChanged, doc: "BusyIndicator has no signals of its own; this is the change signal of `running`." }
+parts:
+  - { name: background, doc: "Empty by default. Add a Rectangle to put the spinner on a card." }
+  - { name: contentItem, doc: "The animated spinner." }
+body: |
+  ?size!=48: width: {{size}}
+  ?size!=48: height: {{size}}
+related: [ProgressBar, Popup, Loader]
+---
+
+## How it works
+
+`BusyIndicator` has one property of its own, **`running`**. When it's true the spinner turns and shows; when it's false the spinner fades out and its animation stops, so it costs nothing.
+
+You almost never set `running` by hand. You **bind** it to whatever is loading:
+
+```qml
+BusyIndicator {
+    anchors.centerIn: parent
+    running: loader.status === Loader.Loading
+}
+
+Loader {
+    id: loader
+    anchors.fill: parent
+    asynchronous: true
+    source: "HeavyPage.qml"
+}
+```
+
+Press **Fake a 2 s load** in the playground to see `running` turn on and off by itself, and watch `runningChanged` in the console.
+
+<div class="callout tip"><span>💡</span><p>Try this: turn <code>running</code> off, then turn <code>visible</code> off. <code>running: false</code> fades the spinner but it still takes up space. <code>visible: false</code> removes it at once, and a Layout closes the gap.</p></div>
+
+## running vs visible
+
+| You want | Use |
+|---|---|
+| Show it while loading, fade it after | `running: isLoading` |
+| Free the space in a layout when done | `visible: isLoading` (or both) |
+| Keep it ready but stop the animation | `running: false` |
+
+The animation only runs while `running` is true, so a stopped BusyIndicator doesn't use CPU.
+
+## Busy, or progress?
+
+- Use **BusyIndicator** when you can't say how long it'll take, or for short waits under a few seconds.
+- Use a **ProgressBar** when you know how far along you are. Users wait longer for a bar that moves.
+
+## Customizing the look
+
+```qml
+BusyIndicator {
+    id: control
+
+    contentItem: Item {
+        implicitWidth: 48; implicitHeight: 48
+        opacity: control.running ? 1 : 0
+        Behavior on opacity { OpacityAnimator { duration: 250 } }
+
+        Rectangle {
+            id: arc
+            anchors.fill: parent
+            radius: width / 2
+            color: "transparent"
+            border.width: 4
+            border.color: "#41cd52"
+            // Hide half the ring so the rotation is visible
+            Rectangle { width: parent.width / 2; height: parent.height / 2; color: "#0b0f14" }
+
+            RotationAnimator on rotation {
+                running: control.running
+                from: 0; to: 360
+                duration: 900
+                loops: Animation.Infinite
+            }
+        }
+    }
+}
+```
+
+Use **`RotationAnimator`** and **`OpacityAnimator`** rather than plain `NumberAnimation`: Animators run on the render thread, so the spinner keeps turning while the main thread is busy loading, which is exactly when it's on screen.
+
+## Common pitfalls
+
+- **The spinner freezes during loading:** the work is running on the GUI thread. Use `Loader { asynchronous: true }`, a `WorkerScript`, or C++ threads, and use Animators in custom spinners.
+- **It keeps spinning after loading finishes:** `running` was set once instead of bound to the loading state.
+- **It's invisible on a dark background in Basic:** the dots use `palette.dark`. Set a lighter colour or switch to a dark theme.
