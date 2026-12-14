@@ -19,7 +19,7 @@ const previewValues: Record<string, Record<string, unknown>> = {
     boundsBehavior: 'DragAndOvershootBounds', interactive: true,
   },
 };
-const order = ['button', 'slider', 'listview', 'checkbox', 'switch', 'spinbox', 'radiobutton', 'progressbar', 'busyindicator', 'pane'];
+const order = ['button', 'slider', 'listview', 'checkbox', 'switch', 'spinbox', 'radiobutton', 'progressbar', 'busyindicator', 'pane', 'textfield', 'combobox', 'dial', 'roundbutton', 'frame'];
 const rank = (id: string) => (order.includes(id) ? order.indexOf(id) : order.length);
 const cards = entries
   .slice()

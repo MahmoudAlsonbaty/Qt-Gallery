@@ -1,0 +1,102 @@
+---
+name: TextField
+module: QtQuick.Controls
+category: input
+since: "6.0"
+inherits: TextInput
+summary: A single line of editable text with a styled background and a placeholder.
+replica: TextField
+props:
+  - { name: text, type: string, default: "", qt: "", live: true, doc: "What's in the field. Type in the playground and watch it update here." }
+  - { name: placeholderText, type: string, default: "Your name", qt: "", doc: "Grey hint shown while the field is empty. It isn't part of `text`." }
+  - { name: echoMode, type: enum, default: Normal, qt: Normal, prefix: "TextInput.", options: [Normal, Password, NoEcho, PasswordEchoOnEdit], group: Input, doc: "How typed text is shown. Password draws dots; NoEcho draws nothing; PasswordEchoOnEdit shows the text while you type and dots once focus leaves." }
+  - { name: maximumLength, type: int, default: 32767, qt: 32767, min: 1, max: 32767, group: Input, doc: "The most characters `text` can hold. Extra typing is ignored." }
+  - { name: intValidator, type: bool, default: false, virtual: true, group: Input, doc: "Not a property: it adds `validator: IntValidator {}`, so only whole numbers can be typed. An empty or invalid field has `acceptableInput: false` and Enter doesn't fire `accepted`." }
+  - { name: readOnly, type: bool, default: false, qt: false, group: Input, doc: "The text can be selected and copied but not changed." }
+  - { name: horizontalAlignment, type: enum, default: AlignLeft, qt: AlignLeft, prefix: "TextInput.", options: [AlignLeft, AlignHCenter, AlignRight], group: Look, doc: "Where the text sits. In right-to-left languages AlignLeft is flipped automatically." }
+  - { name: width, type: int, default: 200, min: 80, max: 360, group: Look, doc: "In a layout, prefer `Layout.fillWidth: true`." }
+  - { name: font.pixelSize, type: int, default: 14, qt: 14, min: 9, max: 28, group: Look, doc: "Text size. Only written once changed." }
+  - { name: enabled, type: bool, default: true, qt: true, group: Look, doc: "A disabled field is dimmed and can't take focus." }
+signals:
+  - { name: textEdited, doc: "The user changed the text by typing, pasting or deleting. Setting `text` from code doesn't fire it." }
+  - { name: accepted, doc: "Enter or Return was pressed and the text passes the validator." }
+  - { name: editingFinished, doc: "Enter was pressed or the field lost focus, and the text passes the validator." }
+  - { name: textChanged, doc: "The change signal of `text`, for user and code changes." }
+parts:
+  - { name: background, doc: "The frame or underline behind the text." }
+  - { name: contentItem, doc: "There isn't one: TextField is a TextInput itself, so the text is drawn by the control. The outline marks the text area inside the padding." }
+body: |
+  ?intValidator=true: validator: IntValidator {}
+  onAccepted: console.log("accepted", text)
+related: [TextArea, SpinBox, ComboBox, Label]
+---
+
+## How it works
+
+Most controls are a `Control` that *contains* other items. `TextField` is different: it **is** a `TextInput` (the bare text-editing item from QtQuick) with a `background`, padding and a `placeholderText` added. So every TextInput property works on it directly: `selectByMouse`, `cursorPosition`, `selectedText`, `inputMask`, `validator`, `echoMode` and so on.
+
+<div class="callout tip"><span>💡</span><p>Use <b>TextField</b> in an app: it follows the style. Reach for <b>TextInput</b> only when you're building your own control and want no styling at all.</p></div>
+
+## Which signal to use
+
+TextField has several signals that sound alike. Type in the playground, press Enter and click away, and watch which ones fire:
+
+| Signal | Fires when | Use it for |
+|---|---|---|
+| `textEdited` | Every keystroke, from the user only | Live search, "unsaved changes" |
+| `textChanged` | Every change, user **or** code | Bindings, mostly |
+| `accepted` | Enter is pressed | Submitting a form |
+| `editingFinished` | Enter, **or** focus leaves | Saving a value when the user is done |
+
+A good rule: `editingFinished` to save, `accepted` to submit, `textEdited` to react while typing.
+
+## Passwords
+
+```qml
+TextField {
+    placeholderText: qsTr("Password")
+    echoMode: TextInput.Password
+    inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
+}
+```
+
+`inputMethodHints` tells the on-screen keyboard not to learn or suggest what's typed. On phones, `PasswordEchoOnEdit` is friendlier: you can see what you type, and it's hidden as soon as you leave the field.
+
+## Validating input
+
+A **validator** stops invalid characters from being typed at all, and decides whether the text is complete:
+
+```qml
+TextField {
+    validator: IntValidator { bottom: 1; top: 120 }
+    inputMethodHints: Qt.ImhDigitsOnly
+}
+```
+
+- `acceptableInput` is `true` only when the text is fully valid.
+- `accepted` and `editingFinished` **don't fire** while it's false.
+
+Turn on `intValidator` in the playground: letters are rejected, and an empty field turns red and ignores Enter. For other formats, use `DoubleValidator` or `RegularExpressionValidator { regularExpression: /[A-Z]{3}-\d{4}/ }`.
+
+## Customizing the look
+
+```qml
+TextField {
+    placeholderText: "Search"
+    leftPadding: 32
+    background: Rectangle {
+        implicitWidth: 220; implicitHeight: 36
+        radius: 18
+        color: "#1d2530"
+        border.color: parent.activeFocus ? "#41cd52" : "#2b3644"
+    }
+}
+```
+
+Since the text is drawn by the TextField itself, adjust where it sits with the **padding** properties, not by moving a contentItem.
+
+## Common pitfalls
+
+- **`editingFinished` never fires:** the validator rejects the text. Check `acceptableInput`.
+- **Selecting with the mouse doesn't work:** in Qt 5 `selectByMouse` was false. In Qt 6 it's true by default for TextField.
+- **Placeholder doesn't show:** there's already text, even a space. The placeholder shows only when `text` is empty.

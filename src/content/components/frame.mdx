@@ -1,0 +1,93 @@
+---
+name: Frame
+module: QtQuick.Controls
+category: containers
+since: "6.0"
+inherits: Pane
+summary: A Pane with a border, for visually grouping related controls.
+replica: Frame
+props:
+  - { name: padding, type: int, default: 12, qt: 12, min: 0, max: 48, group: Padding, doc: "The space between the border and the content, on all sides." }
+  - { name: horizontalPadding, type: int, default: -1, qt: -1, min: -1, max: 48, group: Padding, doc: "Left and right together, overriding `padding`. -1 means not set." }
+  - { name: verticalPadding, type: int, default: -1, qt: -1, min: -1, max: 48, group: Padding, doc: "Top and bottom together, overriding `padding`. -1 means not set." }
+  - { name: palette.mid, type: color, default: "#bdbebf", qt: "#bdbebf", group: Look, doc: "The border colour in the Basic style. Other styles pick their own border colour, so this only shows in Basic." }
+  - { name: enabled, type: bool, default: true, qt: true, group: Look, doc: "Disabling a Frame disables every control inside it." }
+signals:
+  - { name: implicitWidthChanged, doc: "The Frame's preferred width changed because the padding or the content did." }
+parts:
+  - { name: background, doc: "A Rectangle with a border and, in most styles, no fill." }
+  - { name: contentItem, doc: "Where the children go, inset by the padding." }
+body: |
+  ColumnLayout {
+      CheckBox { text: "Wi-Fi"; checked: true }
+      CheckBox { text: "Bluetooth" }
+  }
+imports: [QtQuick, QtQuick.Controls, QtQuick.Layouts]
+related: [Pane, GroupBox, Page]
+---
+
+## How it works
+
+A `Frame` is a **Pane** with a different `background`: instead of a filled rectangle in the window colour, it draws a **border**. Everything else, padding, `contentItem`, implicit size and `availableWidth`, works exactly as in Pane. The padding rules on the Pane page apply here unchanged.
+
+```
+implicitWidth = leftPadding + contentWidth + rightPadding
+```
+
+Change `padding` in the playground and watch the border move away from the checkboxes.
+
+## When to use a Frame
+
+Use a Frame to show that a few controls **belong together**, such as the options for one setting:
+
+```qml
+ColumnLayout {
+    Label { text: qsTr("Connections") }
+    Frame {
+        Layout.fillWidth: true
+        ColumnLayout {
+            anchors.fill: parent
+            CheckBox { text: "Wi-Fi" }
+            CheckBox { text: "Bluetooth" }
+        }
+    }
+}
+```
+
+If the group needs a title, use a **GroupBox** instead: it's a Frame with a `title` drawn in the border.
+
+| Use | When you want |
+|---|---|
+| **Pane** | A background and padding, no border |
+| **Frame** | A border around a group of controls |
+| **GroupBox** | A border with a title |
+
+## Style differences
+
+| Style | Frame looks like |
+|---|---|
+| Basic | A thin grey border (`palette.mid`), no fill |
+| Material | A rounded card in the background colour. `Material.elevation` adds a shadow |
+| Universal | A 2-pixel border |
+| Fusion | A thin border with slightly rounded corners |
+
+Switch styles in the playground to compare.
+
+## Customizing the look
+
+```qml
+Frame {
+    background: Rectangle {
+        color: "transparent"
+        border.color: "#41cd52"
+        radius: 8
+    }
+    Label { text: "Green-bordered group" }
+}
+```
+
+## Common pitfalls
+
+- **The Frame is just a line or a dot:** it has several children and no single parent, so its content size is 0. Wrap them in a `Column` or a Layout.
+- **`anchors.fill: parent` in a child stops short of the border:** it fills the contentItem, inside the padding. That's on purpose.
+- **Frames inside Frames look heavy:** nest a Pane, or just use spacing, for inner groups.

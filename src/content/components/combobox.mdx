@@ -1,0 +1,108 @@
+---
+name: ComboBox
+module: QtQuick.Controls
+category: input
+since: "6.0"
+inherits: Control
+summary: A button that opens a list of choices and shows the one picked. It can also be editable.
+replica: ComboBox
+props:
+  - { name: currentIndex, type: int, default: 0, qt: 0, min: -1, max: 4, live: true, doc: "The picked item, counting from 0. -1 means nothing is picked. Choose an item in the list and watch it change." }
+  - { name: displayText, type: string, default: "", qt: "", doc: "Overrides the text on the button. By default it's `currentText`. Useful for a fixed label such as \"Sort by\"." }
+  - { name: editable, type: bool, default: false, qt: false, group: Behaviour, doc: "Lets the user type. Enter fires `accepted`; if the text matches an item, that item is picked." }
+  - { name: flat, type: bool, default: false, qt: false, group: Look, doc: "No background until hovered. Good for toolbars." }
+  - { name: enabled, type: bool, default: true, qt: true, group: Look, doc: "A disabled ComboBox shows its value but can't be opened." }
+signals:
+  - { name: activated, args: "index", doc: "The user picked an item: by clicking, with the arrow keys while closed, or by Enter. Not fired when code sets `currentIndex`." }
+  - { name: highlighted, args: "index", doc: "The pointer or the keyboard moved over an item in the open list, before it's picked." }
+  - { name: accepted, doc: "In an editable ComboBox, Enter was pressed." }
+  - { name: currentIndexChanged, doc: "The change signal of `currentIndex`, for user and code changes." }
+parts:
+  - { name: background, doc: "The button-like frame." }
+  - { name: contentItem, doc: "The text: a TextField when editable, otherwise a plain text item showing `displayText`." }
+  - { name: indicator, doc: "The arrow on the right." }
+  - { name: popup, doc: "The Popup holding the list. It contains a ListView." }
+  - { name: delegate, doc: "One ItemDelegate per item in the list, made from `delegate`." }
+body: |
+  model: ["Apple", "Banana", "Cherry", "Mango", "Orange"]
+  onActivated: (index) => console.log("activated", index, currentText)
+related: [SpinBox, Tumbler, ListView, Menu]
+---
+
+## How it works
+
+A `ComboBox` is three things working together:
+
+1. A **button** showing the current choice (`background`, `contentItem`, `indicator`).
+2. A **Popup** that opens when you click it.
+3. A **ListView** inside the popup, with one **delegate** per item in the `model`.
+
+The model works exactly like a ListView's: a JavaScript array, a number, a `ListModel` or a C++ model. Turn on **Anatomy** and open the list to see all the parts.
+
+The current choice is kept two ways:
+
+- **`currentIndex`**: the row, an int.
+- **`currentText`**: the text of that row, read-only.
+
+## activated, not currentIndexChanged
+
+This is the most common ComboBox mistake. Compare:
+
+| Signal | Fires when |
+|---|---|
+| `activated(index)` | The **user** picks an item |
+| `currentIndexChanged` | `currentIndex` changes for **any** reason, including your own code and model changes |
+
+If you save the choice in `onCurrentIndexChanged`, you'll also save when the ComboBox first loads, or when you restore a setting. Use **`onActivated`** to react to the user.
+
+```qml
+ComboBox {
+    model: ["Light", "Dark", "System"]
+    currentIndex: settings.theme
+    onActivated: (index) => settings.theme = index
+}
+```
+
+## Models with roles
+
+With a list of objects, tell the ComboBox which role to show and which to use as the value:
+
+```qml
+ComboBox {
+    textRole: "name"
+    valueRole: "code"
+    model: [
+        { name: "Germany", code: "DE" },
+        { name: "Japan",   code: "JP" },
+    ]
+    onActivated: console.log(currentValue)   // "DE" or "JP"
+    Component.onCompleted: currentIndex = indexOfValue(settings.country)
+}
+```
+
+`currentValue` and `indexOfValue()` save you from keeping two arrays in step.
+
+## Editable ComboBox
+
+With `editable: true`, the text becomes a TextField. When the user presses Enter, `accepted` fires and the ComboBox looks the text up with `find()`. If it isn't in the model, adding it is up to you:
+
+```qml
+ComboBox {
+    editable: true
+    model: ListModel { ListElement { text: "Red" } ListElement { text: "Blue" } }
+    onAccepted: {
+        if (find(editText) === -1) {
+            model.append({ text: editText })
+            currentIndex = count - 1
+        }
+    }
+}
+```
+
+Try it in the playground: turn on `editable`, type `mango` and press Enter.
+
+## Common pitfalls
+
+- **Saving fires when the page loads:** you used `onCurrentIndexChanged`. Use `onActivated`.
+- **The button shows `[object Object]`:** the model has objects but no `textRole`.
+- **The popup is cut off at the window edge:** the popup is placed inside the window. Give the window more room or limit `popup.height`.

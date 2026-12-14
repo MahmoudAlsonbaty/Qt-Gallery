@@ -1,0 +1,93 @@
+---
+name: Dial
+module: QtQuick.Controls
+category: input
+since: "6.0"
+inherits: Control
+summary: A rotary knob for picking a value from a range, like a volume control.
+replica: Dial
+props:
+  - { name: from, type: real, default: 0, qt: 0, min: -100, max: 100, step: 1, group: Range, doc: "The value at the start of the arc, bottom left." }
+  - { name: to, type: real, default: 100, qt: 1, min: -100, max: 1000, step: 1, group: Range, doc: "The value at the end of the arc, bottom right. Qt's default is 1.0, like Slider." }
+  - { name: value, type: real, default: 30, qt: 0, min: -100, max: 1000, step: 0.5, live: true, group: Range, doc: "The current value. Drag the knob, or focus it and use the arrow keys." }
+  - { name: stepSize, type: real, default: 0, qt: 0, min: 0, max: 50, step: 1, group: Range, doc: "The size of one step. 0 means no steps: any value is allowed. The arrow keys move by this much." }
+  - { name: snapMode, type: enum, default: NoSnap, qt: NoSnap, prefix: "Dial.", options: [NoSnap, SnapAlways, SnapOnRelease], group: Range, doc: "With a stepSize, whether the handle jumps to steps while you drag (SnapAlways), only when you let go (SnapOnRelease) or never." }
+  - { name: inputMode, type: enum, default: Circular, qt: Circular, prefix: "Dial.", options: [Circular, Horizontal, Vertical], group: Behaviour, doc: "How dragging maps to the value. Circular follows the pointer round the knob; Horizontal and Vertical treat it like a slider, which is easier on touch screens." }
+  - { name: wrap, type: bool, default: false, qt: false, group: Behaviour, doc: "In Circular mode, lets you drag through the gap at the bottom from one end to the other." }
+  - { name: live, type: bool, default: true, qt: true, group: Behaviour, doc: "Update `value` while dragging. When false, only `position` moves until you release." }
+  - { name: enabled, type: bool, default: true, qt: true, group: Behaviour, doc: "A disabled Dial shows its value but ignores input." }
+signals:
+  - { name: moved, doc: "The user changed the value by dragging or with the keys. Code setting `value` doesn't fire it." }
+  - { name: pressedChanged, doc: "The change signal of `pressed`: the user grabbed or let go of the dial." }
+  - { name: valueChanged, doc: "The change signal of `value`, for user and code changes alike." }
+parts:
+  - { name: background, doc: "The round face. In most styles it also draws the value arc." }
+  - { name: handle, doc: "The marker that points at the current value. It's rotated by `angle`." }
+body: |
+  onMoved: console.log("value", value)
+related: [Slider, SpinBox, Tumbler]
+---
+
+## How it works
+
+A `Dial` is a **Slider bent into a circle**. It has the same range properties (`from`, `to`, `value`, `stepSize`, `snapMode`, `live`) and the same idea of **`position`**, a number from 0 to 1:
+
+```
+position = (value - from) / (to - from)
+```
+
+What's new is the **angle**. The arc doesn't go all the way round: there's a gap at the bottom so you can tell where it starts and ends. In Qt 6 the arc runs from **-140°** to **+140°** (0° is straight up):
+
+```
+angle = startAngle + position * (endAngle - startAngle)
+```
+
+The readout under the playground dial shows all three. Since Qt 6.6 you can change the arc with `startAngle` and `endAngle`, for example `-180` to `180` for a full circle.
+
+<div class="callout tip"><span>💡</span><p>The default range is <b>0 to 1</b>, as with Slider. For a 0 to 100 volume knob, set <code>to: 100</code>.</p></div>
+
+## Three ways to turn it
+
+| `inputMode` | Drag | Good for |
+|---|---|---|
+| `Dial.Circular` | Round the centre, following the pointer | Mouse, large dials |
+| `Dial.Horizontal` | Left and right | Small dials, touch |
+| `Dial.Vertical` | Up and down | Audio software, touch |
+
+Circular is the most natural with a mouse, but on a phone your finger hides the knob. Try **Vertical** in the playground: grab anywhere and drag up.
+
+## Steps and snapping
+
+Set `stepSize` to, say, 10 and try each `snapMode`:
+
+- **NoSnap**: the handle follows the pointer; `value` isn't rounded.
+- **SnapAlways**: the handle jumps from step to step as you drag.
+- **SnapOnRelease**: the handle moves freely, then settles on the nearest step when you let go.
+
+Use stepped dials for choices that only come in whole numbers, such as a fan speed from 1 to 5.
+
+## Showing the value
+
+A Dial has no label of its own. Put one in the middle:
+
+```qml
+Dial {
+    id: volume
+    to: 100
+    value: 30
+
+    Label {
+        anchors.centerIn: parent
+        text: Math.round(volume.value)
+        font.pixelSize: 22
+    }
+}
+```
+
+Children of a Control land in its `contentItem`, which sits in the middle of the dial, so `anchors.centerIn: parent` just works.
+
+## Common pitfalls
+
+- **The value jumps when you click:** in Circular mode a press moves the handle straight to the pointer. Use `inputMode: Dial.Vertical` if you want relative dragging.
+- **You can't get from the end back to the start:** that's the gap. Set `wrap: true` for an endless knob, such as a compass heading.
+- **`onValueChanged` fires on load:** use `onMoved` to react only to the user.

@@ -533,3 +533,166 @@
 }
 .qt-stage.anatomy .qt-pane .content { background: var(--pane-bg, var(--q-window)); }
 .qt-stage.anatomy .qt-pane [data-part='contentItem']::after { left: auto; right: -2px; top: auto; bottom: calc(100% + 6px); transform: none; }
+
+/* ============================================================
+   RoundButton (reuses .qt-button, only the shape differs)
+   ============================================================ */
+.qt-round-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.qt-round-wrap .readout, .qt-dial-wrap .readout, .qt-field-wrap .readout, .qt-combo-wrap .readout, .qt-frame-wrap .readout {
+  font: 11px/1 'JetBrains Mono Variable', monospace; color: var(--q-text-dim);
+}
+.qt-button.qt-round { min-width: 0; padding: 0; }
+.qt-button.qt-round > .bg { border-radius: var(--round-radius); }
+.qt-button.qt-round .icon { width: 45%; height: 45%; max-width: 26px; max-height: 26px; }
+[data-qt-style='Material'] .qt-button.qt-round { padding: 0; }
+[data-qt-style='Material'] .qt-button.qt-round:not(.flat) > .bg { box-shadow: 0 2px 4px rgba(0,0,0,.25), 0 3px 8px rgba(0,0,0,.12); }
+
+/* ============================================================
+   Dial
+   ============================================================ */
+.qt-dial-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.qt-dial { position: relative; width: 140px; height: 140px; cursor: grab; outline: none; touch-action: none; user-select: none; }
+.qt-dial.down { cursor: grabbing; }
+.qt-dial.disabled { cursor: default; opacity: 0.45; }
+.qt-dial .bg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.qt-dial .face { fill: var(--q-window); stroke: var(--q-track); stroke-width: 1.5; }
+.qt-dial .track { fill: none; stroke: var(--q-track); stroke-width: 3; stroke-linecap: round; }
+.qt-dial .fill { fill: none; stroke: var(--q-accent); stroke-width: 3; stroke-linecap: round; }
+.qt-dial:focus-visible .face { stroke: var(--q-focus); stroke-width: 2.5; }
+.qt-dial .handle { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+.qt-dial .handle i {
+  position: absolute; left: -7px; top: -61px; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--q-handle); border: 1px solid var(--q-handle-border);
+  box-shadow: 0 1px 2px rgba(0,0,0,.2);
+}
+.qt-dial.down .handle i { background: var(--q-handle-down); }
+[data-qt-style='Basic'] .qt-dial .face { stroke: var(--q-text); stroke-width: 1; }
+[data-qt-style='Basic'] .qt-dial .fill, [data-qt-style='Basic'] .qt-dial .track { display: none; }
+[data-qt-style='Basic'] .qt-dial .handle i { left: -3px; top: -50px; width: 6px; height: 18px; border-radius: 3px; background: var(--q-text); border: none; box-shadow: none; }
+[data-qt-style='Material'] .qt-dial .face { fill: transparent; stroke: none; }
+[data-qt-style='Material'] .qt-dial .handle i { background: var(--q-accent); border: none; }
+[data-qt-style='Universal'] .qt-dial .face { fill: transparent; stroke: none; }
+[data-qt-style='Universal'] .qt-dial .track, [data-qt-style='Universal'] .qt-dial .fill { stroke-width: 6; stroke-linecap: butt; }
+[data-qt-style='Universal'] .qt-dial .handle i { border-radius: 0; background: var(--q-text); border: none; }
+[data-qt-style='Fusion'] .qt-dial .face { stroke: var(--q-btn-border); fill: #e4e4e4; }
+[data-qt-style='Fusion'][data-qt-theme='dark'] .qt-dial .face { fill: #424242; }
+[data-qt-style='Fusion'] .qt-dial .fill { stroke: #308cc6; }
+.qt-stage.anatomy .qt-dial-wrap { gap: 30px; }
+
+/* ============================================================
+   TextField
+   ============================================================ */
+.qt-field-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.qt-textfield { position: relative; display: block; height: 40px; color: var(--q-text); }
+.qt-textfield .bg {
+  position: absolute; inset: 0;
+  background: var(--q-window); border: 1px solid var(--q-track); border-radius: var(--q-radius);
+  transition: border-color 0.12s, box-shadow 0.12s;
+}
+.qt-textfield .input {
+  position: relative; width: 100%; height: 100%; box-sizing: border-box;
+  padding: 0 10px; border: none; background: transparent; outline: none;
+  color: inherit; font: inherit;
+}
+.qt-textfield .input::placeholder { color: var(--q-text-dim); }
+.qt-textfield .input.noecho { color: transparent; caret-color: var(--q-text); }
+.qt-textfield.focused .bg { border-color: var(--q-focus); }
+.qt-textfield.readonly .bg { background: transparent; }
+.qt-textfield.invalid .bg { border-color: #d64545; }
+.qt-textfield.disabled { color: var(--q-text-dim); }
+.qt-textfield.disabled .bg { opacity: 0.5; }
+[data-qt-style='Basic'] .qt-textfield .bg { border-color: #bdbebf; }
+[data-qt-style='Basic'][data-qt-theme='dark'] .qt-textfield .bg { border-color: #55585c; }
+[data-qt-style='Material'] .qt-textfield { height: 56px; }
+[data-qt-style='Material'] .qt-textfield .bg { background: transparent; border: 1px solid var(--q-text-dim); border-radius: 4px; }
+[data-qt-style='Material'] .qt-textfield .input { padding: 0 16px; }
+[data-qt-style='Material'] .qt-textfield.focused .bg { border: 2px solid var(--q-accent); }
+[data-qt-style='Universal'] .qt-textfield { height: 32px; }
+[data-qt-style='Universal'] .qt-textfield .bg { border: 2px solid var(--q-track); }
+[data-qt-style='Universal'] .qt-textfield.focused .bg { border-color: var(--q-accent); background: var(--q-window); }
+[data-qt-style='Fusion'] .qt-textfield { height: 26px; }
+[data-qt-style='Fusion'] .qt-textfield .bg { border-color: var(--q-btn-border); border-radius: 2px; box-shadow: inset 0 1px 2px rgba(0,0,0,.08); }
+[data-qt-style='Fusion'] .qt-textfield .input { padding: 0 6px; font-size: 13px; }
+[data-qt-style='Fusion'] .qt-textfield.focused .bg { border-color: var(--q-accent); }
+.qt-stage.anatomy .qt-field-wrap { gap: 30px; }
+.qt-stage.anatomy .qt-textfield [data-part='background']::after { left: auto; right: calc(100% + 6px); bottom: auto; top: 50%; transform: translateY(-50%); }
+
+/* ============================================================
+   ComboBox
+   ============================================================ */
+.qt-combo-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; min-height: 260px; }
+.qt-combo { position: relative; display: flex; align-items: stretch; width: 160px; height: 40px; color: var(--q-text); outline: none; }
+.qt-combo .bg { position: absolute; inset: 0; background: var(--q-btn); border: 1px solid var(--q-btn-border); border-radius: var(--q-radius); }
+.qt-combo:hover:not(.disabled) .bg { background: var(--q-btn-hover); }
+.qt-combo.editable .bg { background: var(--q-window); border-color: var(--q-track); }
+.qt-combo.flat .bg { background: transparent; border-color: transparent; }
+.qt-combo.flat:hover:not(.disabled) .bg { background: var(--q-item-hover); }
+.qt-combo:focus-visible .bg, .qt-combo:focus-within .bg { box-shadow: 0 0 0 2px var(--q-focus); }
+.qt-combo .content {
+  position: relative; flex: 1; min-width: 0; padding: 0 10px;
+  background: none; border: none; color: inherit; font: inherit; text-align: left;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; outline: none;
+}
+.qt-combo .content.edit { cursor: text; }
+.qt-combo .indicator { position: relative; width: 32px; display: grid; place-items: center; background: none; border: none; color: inherit; cursor: pointer; padding: 0; }
+.qt-combo .indicator svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.15s; }
+.qt-combo.open .indicator svg { transform: rotate(180deg); }
+.qt-combo.disabled { color: var(--q-text-dim); }
+.qt-combo.disabled .bg { opacity: 0.5; }
+.qt-combo.disabled .content, .qt-combo.disabled .indicator { cursor: default; }
+.qt-combo .popup {
+  position: absolute; left: 0; right: 0; top: calc(100% + 2px); z-index: 5;
+  margin: 0; padding: 4px 0; list-style: none;
+  background: var(--q-window); border: 1px solid var(--q-track); border-radius: var(--q-radius);
+  box-shadow: 0 6px 18px rgba(0,0,0,.18);
+}
+.qt-combo .delegate { padding: 8px 12px; cursor: pointer; }
+.qt-combo .delegate.hl { background: var(--q-item-down); }
+.qt-combo .delegate.current { font-weight: 600; }
+[data-qt-style='Basic'] .qt-combo .delegate.hl { background: var(--q-btn); }
+[data-qt-style='Material'] .qt-combo { height: 48px; }
+[data-qt-style='Material'] .qt-combo .bg { border-radius: 4px; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+[data-qt-style='Material'] .qt-combo.flat .bg, [data-qt-style='Material'] .qt-combo.editable .bg { box-shadow: none; }
+[data-qt-style='Material'] .qt-combo.editable .bg { border: 1px solid var(--q-text-dim); }
+[data-qt-style='Material'] .qt-combo .popup { border: none; border-radius: 4px; top: 0; }
+[data-qt-style='Material'] .qt-combo .delegate { padding: 12px 16px; }
+[data-qt-style='Universal'] .qt-combo { height: 32px; }
+[data-qt-style='Universal'] .qt-combo .bg { border: 2px solid var(--q-track); background: var(--q-window); }
+[data-qt-style='Universal'] .qt-combo .popup { border: 2px solid var(--q-track); }
+[data-qt-style='Universal'] .qt-combo .delegate.current { background: var(--q-accent); color: var(--q-on-accent); font-weight: normal; }
+[data-qt-style='Fusion'] .qt-combo { height: 26px; font-size: 13px; }
+[data-qt-style='Fusion'] .qt-combo .bg { border-radius: 3px; }
+[data-qt-style='Fusion'] .qt-combo .content { padding: 0 6px; }
+[data-qt-style='Fusion'] .qt-combo .indicator { width: 22px; }
+[data-qt-style='Fusion'] .qt-combo .delegate { padding: 4px 8px; }
+[data-qt-style='Fusion'] .qt-combo .delegate.hl { background: var(--q-accent); color: var(--q-on-accent); }
+.qt-stage.anatomy .qt-combo-wrap { gap: 30px; }
+.qt-stage.anatomy [data-part='popup'] { --part-color: #a58bff; }
+.qt-stage.anatomy [data-part='popup']::after { left: calc(100% + 6px); top: 4px; }
+.qt-stage.anatomy .qt-combo [data-part='contentItem']::after { top: auto; bottom: calc(100% + 8px); }
+.qt-stage.anatomy .qt-combo [data-part='background']::after { left: auto; bottom: auto; right: calc(100% + 6px); top: 50%; transform: translateY(-50%); }
+
+/* ============================================================
+   Frame
+   ============================================================ */
+.qt-frame-wrap { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.qt-frame { position: relative; color: var(--q-text); transition: width 0.15s, height 0.15s; }
+.qt-frame.disabled { color: var(--q-text-dim); }
+.qt-frame .bg {
+  position: absolute; inset: 0;
+  background: transparent;
+  border: 1px solid var(--frame-border, #bdbebf);
+  border-radius: var(--frame-radius, 0);
+}
+.qt-frame .content { position: absolute; }
+.qt-frame .column { position: absolute; left: 0; top: 0; width: max-content; display: flex; flex-direction: column; gap: 8px; }
+.qt-frame .row { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+.qt-frame .row input { accent-color: var(--q-accent); width: 16px; height: 16px; margin: 0; }
+[data-qt-style='Basic'][data-qt-theme='dark'] .qt-frame .bg { border-color: var(--frame-border, #55585c); }
+[data-qt-style='Material'] .qt-frame .bg {
+  background: var(--q-window); border: none; border-radius: var(--frame-radius, 4px);
+  box-shadow: 0 0 0 1px rgba(0,0,0,.08);
+}
+[data-qt-style='Universal'] .qt-frame .bg { border: 2px solid var(--frame-border, var(--q-track)); }
+[data-qt-style='Fusion'] .qt-frame .bg { border-color: var(--frame-border, var(--q-btn-border)); border-radius: var(--frame-radius, 2px); }
+.qt-stage.anatomy .qt-frame [data-part='contentItem']::after { left: auto; right: -2px; top: auto; bottom: calc(100% + 6px); transform: none; }

@@ -9,6 +9,11 @@ import ProgressBar from './ProgressBar.svelte';
 import BusyIndicator from './BusyIndicator.svelte';
 import ListView from './ListView.svelte';
 import Pane from './Pane.svelte';
+import RoundButton from './RoundButton.svelte';
+import Dial from './Dial.svelte';
+import TextField from './TextField.svelte';
+import ComboBox from './ComboBox.svelte';
+import Frame from './Frame.svelte';
 
 // Map a component's `replica` field to its Svelte implementation.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -23,4 +28,9 @@ export const replicas: Record<string, Component<any>> = {
   BusyIndicator,
   ListView,
   Pane,
+  RoundButton,
+  Dial,
+  TextField,
+  ComboBox,
+  Frame,
 };

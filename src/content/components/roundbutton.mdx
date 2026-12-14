@@ -1,0 +1,88 @@
+---
+name: RoundButton
+module: QtQuick.Controls
+category: buttons
+since: "6.0"
+inherits: Button
+summary: A Button with rounded corners, usually a circle. Made for floating action buttons and icon-only controls.
+replica: RoundButton
+props:
+  - { name: text, type: string, default: "+", qt: "", doc: "The label. Short text such as \"+\" or \"⋮\" fits best. Clear it and the playground shows a + icon instead, as `icon.source` would." }
+  - { name: radius, type: int, default: -1, qt: -1, min: -1, max: 40, group: Look, doc: "The corner radius. When you don't set it, it's half the height, so a square button becomes a circle. -1 here means not set. Watch the readout under the button." }
+  - { name: size, type: int, default: 48, min: 24, max: 96, virtual: true, group: Look, doc: "Not a Qt property: it writes `width` and `height` together. Keep them equal for a circle." }
+  - { name: highlighted, type: bool, default: true, qt: false, group: Look, doc: "Fills the button with the accent colour. A floating action button is almost always highlighted." }
+  - { name: flat, type: bool, default: false, qt: false, group: Look, doc: "No background until hovered or pressed. Good for icon buttons in a toolbar." }
+  - { name: checkable, type: bool, default: false, qt: false, group: Behaviour, doc: "Each click toggles `checked`." }
+  - { name: checked, type: bool, default: false, qt: false, live: true, group: Behaviour, doc: "Whether a checkable button is on." }
+  - { name: enabled, type: bool, default: true, qt: true, group: Behaviour, doc: "A disabled button is dimmed and ignores input." }
+signals:
+  - { name: clicked, doc: "A press and release inside the button." }
+  - { name: pressed, doc: "The pointer went down on the button." }
+  - { name: released, doc: "The pointer was released, inside or outside." }
+  - { name: canceled, doc: "The press was taken away, e.g. by a Flickable starting to scroll." }
+  - { name: toggled, doc: "A checkable button changed `checked` because of user input." }
+  - { name: pressAndHold, doc: "A long press. When this fires, clicked does not." }
+parts:
+  - { name: background, doc: "The rounded Rectangle. Its `radius` follows `RoundButton.radius`." }
+  - { name: contentItem, doc: "The icon and the label, as in Button." }
+body: |
+  width: {{size}}; height: {{size}}
+  onClicked: console.log("clicked")
+related: [Button, ToolButton, DelayButton]
+---
+
+## How it works
+
+A `RoundButton` **is** a `Button`. It inherits everything (`text`, `icon`, `checkable`, `highlighted`, `flat` and all the signals) and adds exactly one property: **`radius`**.
+
+When you leave `radius` alone, it's worked out from the height:
+
+```
+radius = height / 2
+```
+
+So a button with equal width and height is a perfect circle, and a wider one becomes a pill. Set `radius` to a number and you get that corner radius instead. Drag `radius` in the playground and watch the readout: at -1 it follows the height, at any other value it doesn't.
+
+<div class="callout tip"><span>💡</span><p>Only Button's <code>background</code> changes. If you replace <code>background</code> yourself, <code>radius</code> does nothing until you bind it: <code>radius: control.radius</code>.</p></div>
+
+## A floating action button
+
+The classic use is a circular, highlighted button over the corner of a list:
+
+```qml
+RoundButton {
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    anchors.margins: 16
+    width: 56; height: 56
+    highlighted: true
+    icon.source: "icons/plus.svg"
+    onClicked: newItemDialog.open()
+}
+```
+
+In the Material style, a highlighted RoundButton gets a shadow and the accent colour, which is exactly the Material "FAB" look. `Material.elevation` changes the shadow depth.
+
+## Icon-only buttons need a name
+
+A button with only an icon has nothing for a screen reader to announce. Keep the `text` for accessibility and hide it with `display`:
+
+```qml
+RoundButton {
+    text: qsTr("Add")
+    icon.source: "icons/plus.svg"
+    display: AbstractButton.IconOnly
+}
+```
+
+The text is still used for `Accessible.name` and for a `ToolTip`, but isn't drawn.
+
+## RoundButton or Button with a radius?
+
+You could write `Button { background: Rectangle { radius: height / 2 } }`, but then you've replaced the style's background and lose its colours, hover states and dark mode. RoundButton keeps the style and only changes the shape.
+
+## Common pitfalls
+
+- **It's an ellipse, not a circle:** width and height differ. Set both, or `implicitWidth: implicitHeight`.
+- **`radius` has no effect:** you replaced `background`. Bind the new Rectangle's `radius` to `control.radius`.
+- **The icon is tiny:** set `icon.width` and `icon.height`. The icon doesn't grow with the button.
