@@ -1,0 +1,119 @@
+---
+name: ListView
+module: QtQuick
+category: views
+since: "6.0"
+inherits: Flickable
+summary: A scrollable list that creates one delegate per model item, and only for the items it needs.
+replica: ListView
+imports: [QtQuick, QtQuick.Controls]
+props:
+  - { name: model, type: int, default: 20, min: 0, max: 100, step: 1, group: Model, doc: "A number, a JS array, a ListModel or a C++ QAbstractItemModel. A number n gives you index 0 to n-1." }
+  - { name: currentIndex, type: int, default: 0, qt: 0, min: 0, max: 99, step: 1, live: true, group: Model, doc: "The current item. Click a row or use the arrow keys." }
+  - { name: orientation, type: enum, default: Vertical, qt: Vertical, prefix: "ListView.", options: [Vertical, Horizontal], group: Layout }
+  - { name: spacing, type: real, default: 4, qt: 0, min: 0, max: 40, step: 1, group: Layout, doc: "Gap between delegates." }
+  - { name: delegateSize, type: int, default: 48, min: 24, max: 120, step: 1, virtual: true, group: Layout, doc: "Not a ListView property: it sets the height (or width) of the delegate." }
+  - { name: clip, type: bool, default: true, qt: false, group: Layout, doc: "From Item. When false, delegates outside the view are still drawn. Turn it off to see that." }
+  - { name: highlightFollowsCurrentItem, type: bool, default: true, qt: true, group: Highlight, doc: "The view moves the highlight to the current item." }
+  - { name: highlightMoveDuration, type: int, default: 250, min: 0, max: 2000, step: 10, always: true, group: Highlight, doc: "How long the highlight takes to move, in milliseconds." }
+  - { name: snapMode, type: enum, default: NoSnap, qt: NoSnap, prefix: "ListView.", options: [NoSnap, SnapToItem, SnapOneItem], group: Scrolling, doc: "Where scrolling comes to rest." }
+  - { name: boundsBehavior, type: enum, default: DragAndOvershootBounds, qt: DragAndOvershootBounds, prefix: "Flickable.", options: [StopAtBounds, DragOverBounds, OvershootBounds, DragAndOvershootBounds], group: Scrolling, doc: "From Flickable. Whether you can pull past the ends." }
+  - { name: interactive, type: bool, default: true, qt: true, group: Scrolling, doc: "From Flickable. When false the user can't drag or flick it." }
+  - { name: keyNavigationWraps, type: bool, default: false, qt: false, group: Scrolling, doc: "The arrow keys wrap from the last item to the first." }
+signals:
+  - { name: currentIndexChanged, doc: "currentIndex changed, from a click, the keys or code." }
+  - { name: clicked, doc: "From the delegate (ItemDelegate.onClicked), not from ListView itself." }
+  - { name: movementStarted, doc: "From Flickable. The user started dragging the content." }
+  - { name: movementEnded, doc: "From Flickable. The content came to rest." }
+  - { name: flickStarted, doc: "From Flickable. The content was flicked and keeps moving on its own." }
+  - { name: flickEnded, doc: "From Flickable. The flick has stopped." }
+parts:
+  - { name: contentItem (view), doc: "Flickable's contentItem. It holds all delegates and moves as you scroll (contentY)." }
+  - { name: delegate, doc: "One instance per visible model item, made from your delegate Component." }
+  - { name: highlight, doc: "An optional item that the view places behind the current item." }
+body: |
+  ?orientation=Vertical: width: 260; height: 300
+  ?orientation=Horizontal: width: 380; height: 96
+  highlight: Rectangle { color: "#41cd52"; opacity: 0.25; radius: 6 }
+  delegate: ItemDelegate {
+      required property int index
+  ?orientation=Vertical:     width: ListView.view.width
+  ?orientation=Vertical:     height: {{delegateSize}}
+  ?orientation=Horizontal:     width: {{delegateSize}}
+  ?orientation=Horizontal:     height: ListView.view.height
+      text: "Item " + index
+      onClicked: ListView.view.currentIndex = index
+  }
+related: [GridView, PathView, Repeater, ListModel, TableView, Flickable, ScrollBar]
+---
+
+import ListModelRecipe from '../../recipes/ListModelRecipe.svelte';
+
+## How it works
+
+A ListView has three ingredients:
+
+1. A **model**: the data. It can be a number, an array, a `ListModel`, or a C++ model.
+2. A **delegate**: a *template* (a Component). The view creates an instance of it for each item.
+3. The **view** itself: a `Flickable` that lays the delegate instances out in a row or a column and scrolls them.
+
+The key idea is **virtualization**. With 10,000 model items the view still only creates the delegates that fit on screen (plus a small `cacheBuffer`). As you scroll it creates new ones and destroys the old ones. That is why the delegate must get all its data from the model, and should never keep state of its own.
+
+<div class="callout tip"><span>💡</span><p>Turn <code>clip</code> off in the playground. The view draws delegates outside its bounds (dimmed here), because a ListView does <em>not</em> clip by default. The dashed frame shows the real viewport.</p></div>
+
+## Getting data into the delegate
+
+Inside a delegate, **required properties** give you the model's roles:
+
+```qml
+ListView {
+    model: ListModel {
+        ListElement { name: "Apple";  price: 1.2 }
+        ListElement { name: "Banana"; price: 0.5 }
+    }
+    delegate: ItemDelegate {
+        required property string name     // a role from the model
+        required property real price
+        required property int index       // always available
+        text: name + " — $" + price.toFixed(2)
+    }
+}
+```
+
+`index` is always available. With a number or array model, the item itself is in `modelData`. Declaring them as `required` makes the delegate's inputs explicit, and the QML tooling can check them.
+
+## The current item and the highlight
+
+`currentIndex` is the view's notion of "selected". Use the arrow keys in the playground: the view scrolls to keep the current item visible, and the **highlight** slides behind it for `highlightMoveDuration` ms.
+
+- Inside a delegate, `ListView.isCurrentItem` tells you whether it is the current one.
+- With `highlightFollowsCurrentItem: false` the view stops moving the highlight, so you animate it yourself.
+
+## Scrolling: snap and bounds
+
+ListView inherits all of **Flickable**, which handles dragging, flicking and the bounds:
+
+- `snapMode: ListView.SnapToItem` always comes to rest with an item at the start of the view. `SnapOneItem` moves one item per flick, which is the behaviour of a pager.
+- `boundsBehavior: Flickable.StopAtBounds` turns off the rubber-band pull at the ends, which suits desktop apps.
+
+Watch the console for `movementStarted → flickStarted → flickEnded → movementEnded` as you drag and let go.
+
+## Animating model changes
+
+When the model changes, ListView can animate items in and out with its `add`, `remove` and `displaced` transitions:
+
+<ListModelRecipe client:visible />
+
+## Version notes
+
+| API | Available in | Note |
+|---|---|---|
+| `required property` in delegates | Qt 5.15+, all Qt 6 | The recommended way to read roles. In Qt 5 you used context properties. |
+| `reuseItems` | Qt 5.15+, all Qt 6 | Recycles delegates instead of destroying them (opt in). Reset their state in `ListView.onPooled`/`onReused`. |
+
+## Common pitfalls
+
+- **The view is empty:** the ListView has no size. Give it `anchors.fill`, `Layout.fillHeight` or an explicit width and height.
+- **Delegates overlap or have zero height:** a plain `Item` has no implicit size, so set `height` on the delegate.
+- **State disappears when you scroll:** delegates are destroyed when they leave the screen. Keep state in the model.
+- **There is no scrollbar:** add one with `ScrollBar.vertical: ScrollBar { }`.

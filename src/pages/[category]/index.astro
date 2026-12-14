@@ -1,0 +1,54 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import { categories, type Category } from '../../lib/catalog';
+import { url } from '../../lib/url';
+
+export function getStaticPaths() {
+  return categories.map((c) => ({ params: { category: c.id }, props: { cat: c } }));
+}
+const { cat } = Astro.props as { cat: Category };
+const entries = await getCollection('components');
+const byId = new Map(entries.map((e) => [e.id, e]));
+---
+
+<Base title={`${cat.title} · Qt Quick Gallery`} description={cat.blurb}>
+  <div class="crumbs"><a href={url('/')}>Gallery</a> / {cat.title}</div>
+  <h1>{cat.title}</h1>
+  <p class="lead">{cat.blurb}</p>
+  <div class="grid">
+    {cat.items.map((i) => {
+      const e = byId.get(i.slug);
+      return e ? (
+        <a class="card" href={url(`/${cat.id}/${i.slug}`)}>
+          <div class="top"><b>{i.name}</b><span class="badge accent">interactive</span></div>
+          <p>{e.data.summary}</p>
+          <code>import {e.data.module}</code>
+        </a>
+      ) : (
+        <div class="card soon">
+          <div class="top"><b>{i.name}</b><span class="badge">soon</span></div>
+          <p>This page hasn't been written yet.</p>
+        </div>
+      );
+    })}
+  </div>
+</Base>
+
+<style>
+  .crumbs { font-size: 13px; color: var(--text-3); }
+  .crumbs a:hover { color: var(--text); }
+  h1 { font-size: 42px; letter-spacing: -0.035em; margin: 8px 0 4px; }
+  .lead { font-size: 17px; color: var(--text-2); margin: 0 0 30px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+  .card {
+    display: flex; flex-direction: column; gap: 8px; padding: 18px 20px; border-radius: 16px;
+    background: var(--panel); border: 1px solid var(--line); transition: all .2s var(--ease);
+  }
+  .top { display: flex; justify-content: space-between; align-items: center; }
+  .top b { font-size: 16px; }
+  .card p { margin: 0; font-size: 13.5px; color: var(--text-2); flex: 1; }
+  .card code { font-size: 11.5px; color: var(--text-3); }
+  a.card:hover { border-color: rgba(65,205,82,.4); transform: translateY(-2px); }
+  .card.soon { opacity: .45; }
+</style>

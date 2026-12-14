@@ -1,0 +1,119 @@
+---
+import { getCollection, render, type CollectionEntry } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import Playground from '../../playground/Playground.svelte';
+import LearnedToggle from '../../components/LearnedToggle.svelte';
+import { categoryById } from '../../lib/catalog';
+import { isRecent, RECENT_SINCE } from '../../lib/version';
+import { url } from '../../lib/url';
+import type { ComponentDef } from '../../lib/types';
+
+export async function getStaticPaths() {
+  const entries = await getCollection('components');
+  return entries.map((entry) => ({ params: { category: entry.data.category, slug: entry.id }, props: { entry } }));
+}
+
+const { entry } = Astro.props as { entry: CollectionEntry<'components'> };
+const { Content, headings } = await render(entry);
+const d = entry.data;
+const def: ComponentDef = { ...d, slug: entry.id } as ComponentDef;
+const cat = categoryById[d.category];
+const all = await getCollection('components');
+const bySlug = new Map(all.map((e) => [e.id, e]));
+const related = d.related.map((name) => {
+  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  const hit = bySlug.get(slug);
+  return { name, href: hit ? url(`/${hit.data.category}/${slug}`) : null, summary: hit?.data.summary };
+});
+const recentProps = d.props.filter((p) => isRecent(p.since));
+const docsHref = d.docs ?? `https://doc.qt.io/qt-6/qml-${d.module.toLowerCase().replace(/\./g, '-')}-${d.name.toLowerCase()}.html`;
+---
+
+<Base title={`${d.name} · Qt Quick Gallery`} description={d.summary} current={entry.id}>
+  <header class="head">
+    <div class="crumbs">
+      <a href={url('/')}>Gallery</a><span>/</span><a href={url(`/${cat.id}`)}>{cat.title}</a>
+    </div>
+    <div class="title-row">
+      <h1>{d.name}</h1>
+      <LearnedToggle client:idle slug={entry.id} />
+    </div>
+    <p class="summary">{d.summary}</p>
+    <div class="meta">
+      <span class="badge"><code>import {d.module}</code></span>
+      {d.inherits && <span class="badge">inherits {d.inherits}</span>}
+      <span class:list={['badge', { recent: isRecent(d.since) }]}>Qt {d.since}+</span>
+      <a class="badge" href={docsHref} target="_blank" rel="noopener">Qt docs ↗</a>
+    </div>
+    {recentProps.length > 0 && (
+      <div class="callout warn">
+        <span>⚠</span>
+        <p>
+          {recentProps.length === 1 ? 'One property is' : `${recentProps.length} properties are`} new in Qt {RECENT_SINCE} or later:{' '}
+          {recentProps.map((p, i) => <><code>{p.name}</code> ({p.since}){i < recentProps.length - 1 ? ', ' : ''}</>)}.
+          They won't exist on older Qt 6 versions.
+        </p>
+      </div>
+    )}
+  </header>
+
+  <Playground client:load def={def} />
+
+  <div class="lesson">
+    <article class="prose">
+      <Content />
+    </article>
+    {headings.length > 0 && (
+      <nav class="toc" aria-label="On this page">
+        <div>On this page</div>
+        {headings.filter((h) => h.depth === 2).map((h) => <a href={`#${h.slug}`}>{h.text}</a>)}
+      </nav>
+    )}
+  </div>
+
+  {related.length > 0 && (
+    <section class="related">
+      <h2>Related components</h2>
+      <div class="cards">
+        {related.map((r) => r.href ? (
+          <a class="card" href={r.href}><b>{r.name}</b><span>{r.summary}</span></a>
+        ) : (
+          <div class="card soon"><b>{r.name}</b><span>Page coming soon</span></div>
+        ))}
+      </div>
+    </section>
+  )}
+</Base>
+
+<style>
+  .head { max-width: 980px; }
+  .crumbs { display: flex; gap: 8px; font-size: 13px; color: var(--text-3); }
+  .crumbs a:hover { color: var(--text); }
+  .title-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  h1 {
+    margin: 8px 0 4px; font-size: clamp(34px, 4vw, 46px); letter-spacing: -0.035em; line-height: 1.1;
+    background: linear-gradient(180deg, #fff 30%, #9fb0c2); -webkit-background-clip: text; background-clip: text; color: transparent;
+    view-transition-name: page-title;
+  }
+  .summary { margin: 6px 0 16px; font-size: 17px; color: var(--text-2); max-width: 720px; }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px; }
+  .meta code { font-size: 11px; color: var(--text); }
+  a.badge:hover { color: var(--text); border-color: var(--accent); }
+  .lesson { display: grid; grid-template-columns: minmax(0, 1fr) 200px; gap: 48px; margin-top: 20px; }
+  .toc { position: sticky; top: 30px; align-self: start; display: flex; flex-direction: column; gap: 2px; margin-top: 56px; font-size: 13px; }
+  .toc div { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-3); margin-bottom: 8px; }
+  .toc a { color: var(--text-2); padding: 4px 10px; border-left: 1px solid var(--line); }
+  .toc a:hover { color: var(--accent-2); border-color: var(--accent); }
+  .related { margin-top: 64px; }
+  .related h2 { font-size: 20px; letter-spacing: -0.02em; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+  .card {
+    display: flex; flex-direction: column; gap: 6px; padding: 16px 18px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+    transition: border-color 0.2s, transform 0.2s var(--ease);
+  }
+  .card span { font-size: 13px; color: var(--text-3); }
+  a.card:hover { border-color: rgba(65,205,82,.45); transform: translateY(-2px); }
+  .card.soon { opacity: 0.5; }
+  @media (max-width: 1100px) { .lesson { grid-template-columns: 1fr; } .toc { display: none; } }
+</style>

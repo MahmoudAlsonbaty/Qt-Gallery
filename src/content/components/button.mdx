@@ -1,0 +1,123 @@
+---
+name: Button
+module: QtQuick.Controls
+category: buttons
+since: "6.0"
+inherits: AbstractButton
+summary: A push button that runs an action when clicked. It can also be checkable, flat or highlighted.
+replica: Button
+props:
+  - { name: text, type: string, default: "Click me", qt: "", doc: "The label. Inherited from AbstractButton." }
+  - { name: enabled, type: bool, default: true, qt: true, doc: "From Item. A disabled button ignores input and is drawn dimmed." }
+  - { name: flat, type: bool, default: false, qt: false, group: Look, doc: "No background until hovered, pressed or checked. Good for toolbars and dialogs." }
+  - { name: highlighted, type: bool, default: false, qt: false, group: Look, doc: "Draws the button in the accent colour to mark the primary action." }
+  - { name: display, type: enum, default: TextBesideIcon, qt: TextBesideIcon, prefix: "AbstractButton.", options: [IconOnly, TextOnly, TextBesideIcon, TextUnderIcon], group: Look, doc: "How the icon and text are arranged. It has no effect until an icon is set." }
+  - { name: showIcon, type: bool, default: false, virtual: true, group: Look, doc: "Not a real property: it adds the icon.source line so you can try display." }
+  - { name: checkable, type: bool, default: false, qt: false, group: Behaviour, doc: "Each click toggles `checked`." }
+  - { name: checked, type: bool, default: false, qt: false, live: true, group: Behaviour, doc: "Whether the button is on. Clicking a checkable button changes it." }
+  - { name: autoRepeat, type: bool, default: false, qt: false, group: Behaviour, doc: "Holding the button repeats pressed/released/clicked (after 300 ms, then every 100 ms)." }
+signals:
+  - { name: clicked, doc: "A press and release inside the button. Use this for actions." }
+  - { name: pressed, doc: "The pointer went down on the button." }
+  - { name: released, doc: "The pointer was released, inside or outside." }
+  - { name: canceled, doc: "The press was taken away, e.g. by a Flickable starting to scroll." }
+  - { name: toggled, doc: "A checkable button changed `checked` because of user input." }
+  - { name: pressAndHold, doc: "A long press. When this fires, clicked does not." }
+  - { name: doubleClicked, doc: "Two quick clicks." }
+parts:
+  - { name: background, doc: "The Rectangle drawn behind everything. Replace it to restyle the button." }
+  - { name: contentItem, doc: "The icon and the label. In most styles this is an IconLabel." }
+body: |
+  ?showIcon=true: icon.source: "icons/star.svg"
+  onClicked: console.log("clicked")
+related: [RoundButton, ToolButton, DelayButton, CheckBox, Switch, ButtonGroup]
+---
+
+import ButtonGroupRecipe from '../../recipes/ButtonGroupRecipe.svelte';
+
+## How it works
+
+A `Button` is an **AbstractButton** with a style applied. Nearly everything you use day to day (`text`, `checkable`, `checked`, `icon`, `display`, `autoRepeat` and all the signals) comes from AbstractButton, which is also the base of CheckBox, RadioButton, Switch, ToolButton and more. If you learn it once here, you know them all.
+
+Every Qt Quick **Control** is built from **delegate parts**. Turn on **Anatomy** in the playground to see them:
+
+- **`background`**: the shape behind the button.
+- **`contentItem`**: what's inside it, the icon and the label.
+
+`padding`, `leftPadding` and so on sit between the two, so the contentItem is inset from the background.
+
+<div class="callout tip"><span>💡</span><p>The playground's snippet only writes the properties you changed from Qt's defaults. That's how real QML reads too: you only spell out what is different.</p></div>
+
+## clicked vs pressed vs released
+
+Click the button in the playground and look at the console. The order is always **pressed → released → clicked**.
+
+- Use **`onClicked`** for actions. It only fires when the press *and* the release are inside the button, so dragging off the button cancels the click. Users expect that.
+- **`pressed`/`released`** are for "while held" effects, such as press-to-talk.
+- Hold the button down for about a second to get **`pressAndHold`**. Once it fires, `clicked` is skipped on release.
+- Turn on `autoRepeat` and hold: the button emits `pressed`, `released` and `clicked` over and over, which suits +/- steppers.
+
+## Checkable buttons
+
+With `checkable: true` every click flips `checked` and emits `toggled`. Put several in a **ButtonGroup** and only one can be checked at a time:
+
+<ButtonGroupRecipe client:visible />
+
+## Customizing the look
+
+To restyle a button, replace its parts instead of wrapping it:
+
+```qml
+Button {
+    id: control
+    text: "Custom"
+
+    contentItem: Text {
+        text: control.text
+        font: control.font
+        color: control.down ? "#0b0f14" : "white"
+        horizontalAlignment: Text.AlignHCenter
+        verticalAlignment: Text.AlignVCenter
+    }
+    background: Rectangle {
+        implicitWidth: 110
+        implicitHeight: 40
+        radius: height / 2
+        color: control.down ? "#41cd52" : "#1d2530"
+        border.color: "#41cd52"
+    }
+}
+```
+
+<div class="callout warn"><span>⚠</span><p>Customizing <code>background</code> or <code>contentItem</code> only works with styles that allow it. With the native styles (Windows, macOS) Qt prints a warning, so pick <code>Basic</code>, <code>Fusion</code>, <code>Material</code> or <code>Universal</code> as the base style when you plan to customize.</p></div>
+
+## Choosing a style
+
+The style is chosen **once, before the QML engine loads**. Switch styles in the playground to compare. In C++ it is set like this:
+
+```cpp
+QQuickStyle::setStyle("Material");   // in main(), before loading QML
+```
+
+Alternatively, set the `QT_QUICK_CONTROLS_STYLE=Material` environment variable or add a `qtquickcontrols2.conf` file. Material and Universal also have attached properties for theming:
+
+```qml
+ApplicationWindow {
+    Material.theme: Material.Dark
+    Material.accent: Material.Pink
+}
+```
+
+## Version notes
+
+| API | Available in | Note |
+|---|---|---|
+| `Button`, `flat`, `highlighted` | all Qt 6 | Carried over from Qt 5's Qt Quick Controls 2. |
+| `icon.*`, `display` | all Qt 6 | Icons are built into every AbstractButton. |
+| Material 3 look | Qt 6.5+ | The Material style moved to Material 3 shapes (pill-shaped buttons, new elevation) in Qt 6.5. Older Qt 6 versions draw square Material 2 buttons. |
+
+## Common pitfalls
+
+- **Nothing happens on click:** you wrote `onPressed` but meant `onClicked`, or the button is under a `MouseArea` that steals the events.
+- **Text gets cut off:** give the button a `Layout.fillWidth` or an explicit `width`. The implicit size only fits the text in the current font.
+- **`checked` resets after a binding:** clicking a checkable button *writes* `checked`, which breaks a binding such as `checked: model.done`. Update the model in `onToggled` instead.

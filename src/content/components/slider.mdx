@@ -1,0 +1,108 @@
+---
+name: Slider
+module: QtQuick.Controls
+category: input
+since: "6.0"
+inherits: Control
+summary: Picks a number from a range by dragging a handle along a track.
+replica: Slider
+props:
+  - { name: from, type: real, default: 0, qt: 0, min: -100, max: 100, step: 1, group: Range, doc: "Start of the range." }
+  - { name: to, type: real, default: 100, qt: 1, min: -100, max: 200, step: 1, group: Range, doc: "End of the range. The Qt default is 1.0, so most code sets it." }
+  - { name: value, type: real, default: 40, qt: 0, min: -100, max: 200, step: 0.1, live: true, group: Range, doc: "The current value, kept between from and to. Drag the handle and watch it change." }
+  - { name: stepSize, type: real, default: 0, qt: 0, min: 0, max: 50, step: 1, group: Range, doc: "Granularity. 0 means continuous." }
+  - { name: snapMode, type: enum, default: NoSnap, qt: NoSnap, prefix: "Slider.", options: [NoSnap, SnapAlways, SnapOnRelease], group: Behaviour, doc: "When the handle jumps to step positions. Needs stepSize > 0." }
+  - { name: live, type: bool, default: true, qt: true, group: Behaviour, doc: "When false, value only updates on release, but the handle still moves." }
+  - { name: orientation, type: enum, default: Horizontal, qt: Horizontal, prefix: "Qt.", options: [Horizontal, Vertical], group: Behaviour }
+  - { name: enabled, type: bool, default: true, qt: true, group: Behaviour }
+signals:
+  - { name: moved, doc: "The user moved the handle. It does not fire when code changes value." }
+  - { name: valueChanged, doc: "The change signal of `value`. It fires for user and code changes alike." }
+  - { name: pressedChanged, doc: "The handle was grabbed or released." }
+parts:
+  - { name: background, doc: "The track, including the filled part (often a child Rectangle sized by visualPosition)." }
+  - { name: handle, doc: "The thumb you drag. It is positioned using visualPosition." }
+body: |
+  onMoved: console.log("moved to", value)
+related: [RangeSlider, Dial, SpinBox, ProgressBar, ScrollBar]
+---
+
+import SliderSpinBox from '../../recipes/SliderSpinBox.svelte';
+
+## How it works
+
+A slider maps the handle's place on the track to a **value** between `from` and `to`. Behind the scenes it keeps two numbers:
+
+- **`position`** goes from `0.0` to `1.0` and tracks where the handle *is*.
+- **`value`** is the number in your range. It is what your code reads.
+
+`visualPosition` is the same as `position`, except it is flipped for vertical sliders and right-to-left layouts. Styles use it to place the handle.
+
+<div class="callout tip"><span>💡</span><p>Try this: set <code>live</code> to <b>false</b>, then drag. The handle moves but <code>value</code> in the props panel stays put until you let go, and <code>onMoved</code> still fires during the drag. That's the difference between <code>position</code> and <code>value</code>.</p></div>
+
+## Steps and snapping
+
+`stepSize` alone only rounds the **value**. `snapMode` decides what the **handle** does:
+
+| snapMode | While dragging | On release |
+|---|---|---|
+| `Slider.NoSnap` | moves freely | stays where you let go |
+| `Slider.SnapAlways` | jumps between steps | already on a step |
+| `Slider.SnapOnRelease` | moves freely | animates to the nearest step |
+
+Set `stepSize` to 10 and try each mode in the playground.
+
+## moved vs valueChanged
+
+This difference catches many people out:
+
+- **`onMoved`** fires only when the **user** drags or uses the keys.
+- **`onValueChanged`** fires for **every** change, including when you set `value` from code or a binding.
+
+When you sync a slider with a model or a network value, react in `onMoved`. If you write back in `onValueChanged` you can create a feedback loop.
+
+## Two controls, one value
+
+Bindings in both directions are the classic way to keep a Slider and a SpinBox in sync. Each control's `value` is bound to the other's:
+
+<SliderSpinBox client:visible />
+
+<div class="callout warn"><span>⚠</span><p>When the user moves the slider, its own <code>value</code> is written, and that write breaks its binding to the SpinBox. This setup works because <em>each</em> side keeps re-binding the other. For anything more complex, keep the value in one property and update it from <code>onMoved</code> and <code>onValueModified</code>.</p></div>
+
+## Customizing the look
+
+```qml
+Slider {
+    id: control
+    from: 0; to: 100; value: 40
+
+    background: Rectangle {
+        x: control.leftPadding
+        y: control.topPadding + control.availableHeight / 2 - height / 2
+        width: control.availableWidth
+        height: 6
+        radius: 3
+        color: "#1d2530"
+
+        Rectangle {                       // the filled part
+            width: control.visualPosition * parent.width
+            height: parent.height
+            radius: 3
+            color: "#41cd52"
+        }
+    }
+
+    handle: Rectangle {
+        x: control.leftPadding + control.visualPosition * (control.availableWidth - width)
+        y: control.topPadding + control.availableHeight / 2 - height / 2
+        width: 22; height: 22; radius: 11
+        color: control.pressed ? "#7ee08a" : "white"
+    }
+}
+```
+
+## Common pitfalls
+
+- **The slider only goes from 0 to 1:** `to` defaults to **1.0**, not 100.
+- **The value shows 33.333333:** set `stepSize`, or format it for display with `value.toFixed(1)`.
+- **A vertical slider feels upside down:** at the bottom, `value` is `from`. Swap `from` and `to` if you need the opposite.

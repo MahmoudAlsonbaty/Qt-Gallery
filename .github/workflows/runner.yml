@@ -1,0 +1,187 @@
+# Builds the "real QML runner" (qml-runner/) with Qt for WebAssembly and uploads
+# qmlrunner.html/.js/.wasm + qtloader.js as the `qml-runner` artifact.
+#
+# Other workflows can reuse it, in which case the artifact lands in their run:
+#   jobs:
+#     runner:
+#       uses: ./.github/workflows/runner.yml
+#     build:
+#       needs: runner
+#       steps:
+#         - uses: actions/download-artifact@v4
+#           with: { name: qml-runner, path: public/runner }
+name: QML runner (WebAssembly)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "qml-runner/**"
+      - ".github/workflows/runner.yml"
+  pull_request:
+    paths:
+      - "qml-runner/**"
+      - ".github/workflows/runner.yml"
+  workflow_dispatch:
+    inputs:
+      qt_version:
+        description: "Qt version (empty = latest Qt 6 with a wasm_singlethread build)"
+        required: false
+        default: ""
+  workflow_call:
+    inputs:
+      qt_version:
+        description: "Qt version (empty = latest Qt 6 with a wasm_singlethread build)"
+        type: string
+        required: false
+        default: ""
+    outputs:
+      qt_version:
+        description: "The Qt version the runner was built with"
+        value: ${{ jobs.build.outputs.qt_version }}
+
+permissions:
+  contents: read
+
+concurrency:
+  # github.workflow is the caller's name under workflow_call, so a deploy that
+  # reuses this workflow never cancels (or is cancelled by) a standalone run.
+  group: qml-runner-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      qt_version: ${{ steps.qt.outputs.version }}
+    env:
+      QT_ROOT: ${{ github.workspace }}/../Qt
+      EMSDK_ROOT: ${{ github.workspace }}/../emsdk
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install aqtinstall and ninja
+        run: python -m pip install --upgrade aqtinstall ninja
+
+      - name: Resolve Qt version
+        id: qt
+        env:
+          REQUESTED: ${{ inputs.qt_version }}
+        run: |
+          set -euo pipefail
+          if [ -n "${REQUESTED:-}" ]; then
+            version="$REQUESTED"
+          else
+            # Newest Qt 6 release that ships a single-threaded wasm build.
+            version=""
+            for v in $(aqt list-qt all_os wasm --spec 6 | tr ' ' '\n' | grep -E '^6\.[0-9]+\.[0-9]+$' | sort -Vr); do
+              if aqt list-qt all_os wasm --arch "$v" | tr ' ' '\n' | grep -qx wasm_singlethread; then
+                version="$v"
+                break
+              fi
+            done
+          fi
+          if [ -z "$version" ]; then
+            echo "::error::Could not find a Qt 6 release with wasm_singlethread"
+            exit 1
+          fi
+          echo "Qt $version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # The build output is cached on the runner sources and the Qt version, so
+      # an unchanged runner is not rebuilt (a full build takes several minutes).
+      - name: Restore cached build
+        id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: dist
+          key: qml-runner-qt${{ steps.qt.outputs.version }}-${{ hashFiles('qml-runner/**') }}
+
+      - name: Install Qt (wasm_singlethread + desktop host)
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          # --autodesktop also installs the matching desktop Qt, which a
+          # cross-compiled wasm build needs for its host tools (moc, qmlcachegen...).
+          aqt install-qt all_os wasm "${{ steps.qt.outputs.version }}" wasm_singlethread \
+            --autodesktop --outputdir "$QT_ROOT"
+          ls "$QT_ROOT/${{ steps.qt.outputs.version }}"
+
+      - name: Find the emsdk version this Qt was built with
+        id: em
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          qt="$QT_ROOT/${{ steps.qt.outputs.version }}/wasm_singlethread"
+          # Qt records its Emscripten version in qconfig.h and the recommended
+          # one in its CMake helpers; both match what Qt's docs list per release.
+          em=$(grep -oP '#define QT_EMCC_VERSION "\K[0-9.]+' "$qt/include/QtCore/qconfig.h" || true)
+          if [ -z "$em" ]; then
+            em=$(grep -rhoP 'QT_EMCC_RECOMMENDED_VERSION "\K[0-9.]+' "$qt/lib/cmake/Qt6" | head -n1 || true)
+          fi
+          if [ -z "$em" ]; then
+            echo "::error::Could not find the Emscripten version for Qt ${{ steps.qt.outputs.version }}"
+            exit 1
+          fi
+          echo "emsdk $em"
+          echo "version=$em" >> "$GITHUB_OUTPUT"
+
+      - name: Install emsdk
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$EMSDK_ROOT"
+          "$EMSDK_ROOT/emsdk" install "${{ steps.em.outputs.version }}"
+          "$EMSDK_ROOT/emsdk" activate "${{ steps.em.outputs.version }}"
+
+      - name: Build
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          set -eo pipefail
+          source "$EMSDK_ROOT/emsdk_env.sh"   # not `set -u` safe
+          emcc --version | head -n1
+          ver="${{ steps.qt.outputs.version }}"
+          host=$(find "$QT_ROOT/$ver" -maxdepth 1 -mindepth 1 -type d ! -name 'wasm_*' | head -n1)
+          echo "Host Qt: $host"
+          "$QT_ROOT/$ver/wasm_singlethread/bin/qt-cmake" \
+            -S qml-runner -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=MinSizeRel \
+            -DQT_HOST_PATH="$host"
+          cmake --build build --parallel
+
+      - name: Collect output
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          for f in qmlrunner.html qmlrunner.js qmlrunner.wasm qtloader.js; do
+            if [ ! -f "build/$f" ]; then
+              echo "::error::Missing build output: $f"
+              ls -la build
+              exit 1
+            fi
+            cp "build/$f" dist/
+          done
+          cp build/qtlogo.svg dist/ 2>/dev/null || true
+          echo "${{ steps.qt.outputs.version }}" > dist/QT_VERSION
+          ls -la dist
+
+      - name: Save build to cache
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: dist
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: qml-runner
+          path: dist
+          if-no-files-found: error
+          retention-days: 30
