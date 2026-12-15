@@ -1,0 +1,111 @@
+---
+name: DelayButton
+module: QtQuick.Controls
+category: buttons
+since: "6.0"
+inherits: AbstractButton
+summary: A button you must hold down until it fills up. It guards actions that shouldn't happen by accident.
+replica: DelayButton
+props:
+  - { name: text, type: string, default: "Hold to delete", qt: "", doc: "The label. Tell the user to hold: nothing about the look says so until they press." }
+  - { name: delay, type: int, default: 1500, qt: 300, min: 0, max: 5000, step: 50, group: Timing, doc: "How long, in milliseconds, it must be held to activate. Qt's default of 300 ms is barely a pause; 1000–2000 ms makes a deliberate hold." }
+  - { name: progress, type: real, default: 0, qt: 0, min: 0, max: 1, step: 0.01, live: true, group: State, doc: "How far the hold has got, 0.0 to 1.0. It's written by the button's `transition` while held and runs back to 0 if you let go early." }
+  - { name: checked, type: bool, default: false, qt: false, live: true, group: State, doc: "Becomes true when the hold completes. A plain click on a checked DelayButton unchecks it again." }
+  - { name: enabled, type: bool, default: true, qt: true, group: State, doc: "A disabled DelayButton can't be held." }
+  - { name: width, type: int, default: 160, min: 100, max: 300, group: Look, doc: "Wider buttons make the progress easier to see." }
+signals:
+  - { name: activated, doc: "The hold completed: progress reached 1.0. This is the signal for the action." }
+  - { name: progressChanged, doc: "Progress moved. The playground logs it every tenth." }
+  - { name: pressed, doc: "The pointer went down." }
+  - { name: released, doc: "The pointer went up, whether or not the hold completed." }
+  - { name: clicked, doc: "A press and release inside the button. It fires even for a short tap, so don't use it for the action." }
+  - { name: toggled, doc: "`checked` changed because of the user." }
+  - { name: canceled, doc: "The press was taken away, e.g. by a Flickable starting to scroll." }
+parts:
+  - { name: background, doc: "The button shape. Each style draws `progress` inside it: a bar along the bottom, or a fill." }
+  - { name: contentItem, doc: "The label." }
+body: |
+  onActivated: console.log("activated")
+related: [Button, Switch, Dialog]
+---
+
+## How it works
+
+A `DelayButton` is a checkable button that only checks itself if you **keep holding it**:
+
+1. You press. A **`transition`** starts animating `progress` from 0 to 1 over `delay` milliseconds.
+2. If you let go early, `progress` runs back to 0 and nothing happens.
+3. If you hold until `progress` reaches 1, the button becomes `checked` and **`activated`** fires.
+
+Press and hold the playground button, then try letting go halfway. The readout shows `progress` and `checked`, and the console shows the signals in order.
+
+<div class="callout tip"><span>💡</span><p>Put your action in <b><code>onActivated</code></b>, not <code>onClicked</code>. <code>clicked</code> fires for every short tap too, which is exactly what a DelayButton is there to ignore.</p></div>
+
+## When to use it
+
+A DelayButton replaces the "Are you sure?" dialog for actions that are fine to do, but bad to do by accident:
+
+- Deleting, resetting or wiping
+- Starting a machine or a long job
+- Emergency stop on a touch panel, where a dialog would be too slow
+
+For actions that can't be undone, a dialog that names what will be lost is often still better. A DelayButton stops slips, but doesn't make anyone read anything.
+
+## Resetting after the action
+
+After activating, the button stays checked with a full bar. For a one-shot action, uncheck it when you're done so it's ready for next time:
+
+```qml
+DelayButton {
+    text: qsTr("Hold to reset")
+    delay: 1500
+    onActivated: {
+        settings.resetToDefaults()
+        checked = false        // progress runs back to 0
+    }
+}
+```
+
+## Customizing the transition
+
+`delay` sets the duration of the default transition. To change the curve too, replace **`transition`**:
+
+```qml
+DelayButton {
+    delay: 2000
+    transition: Transition {
+        NumberAnimation {
+            duration: 2000 * (1 - control.progress)   // continue from where it is
+            easing.type: Easing.InQuad                // slow start, fast finish
+        }
+    }
+}
+```
+
+## Customizing the look
+
+The style draws `progress` in the background. Your own background can do the same:
+
+```qml
+DelayButton {
+    id: control
+    text: "Hold"
+    background: Rectangle {
+        implicitWidth: 140; implicitHeight: 44
+        radius: 8
+        color: "#1d2530"
+        Rectangle {
+            width: parent.width * control.progress
+            height: parent.height
+            radius: 8
+            color: "#d64545"
+        }
+    }
+}
+```
+
+## Common pitfalls
+
+- **The action runs on a quick tap:** it's in `onClicked`. Move it to `onActivated`.
+- **It only works once:** the button stays checked. Set `checked = false` after the action.
+- **Users don't know to hold it:** say so in the `text`, or add a `ToolTip`.

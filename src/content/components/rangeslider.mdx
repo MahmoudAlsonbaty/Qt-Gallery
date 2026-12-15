@@ -1,0 +1,126 @@
+---
+name: RangeSlider
+module: QtQuick.Controls
+category: input
+since: "6.0"
+inherits: Control
+summary: A slider with two handles, for picking a range such as a price band or a time window.
+replica: RangeSlider
+props:
+  - { name: from, type: real, default: 0, qt: 0, min: -100, max: 100, step: 1, group: Range, doc: "The start of the whole track." }
+  - { name: to, type: real, default: 100, qt: 1, min: -100, max: 500, step: 1, group: Range, doc: "The end of the whole track. Qt's default is 1.0, like Slider." }
+  - { name: first.value, type: real, default: 20, qt: 0, min: -100, max: 500, step: 0.5, live: true, group: Range, doc: "The lower end of the picked range. It can never go past `second.value`. Drag the left handle." }
+  - { name: second.value, type: real, default: 70, qt: 1, min: -100, max: 500, step: 0.5, live: true, group: Range, doc: "The upper end of the picked range. It can never go below `first.value`. Drag the right handle." }
+  - { name: stepSize, type: real, default: 0, qt: 0, min: 0, max: 50, step: 1, group: Range, doc: "The size of one step. 0 means any value. Both handles use it, and so do the arrow keys." }
+  - { name: snapMode, type: enum, default: NoSnap, qt: NoSnap, prefix: "RangeSlider.", options: [NoSnap, SnapAlways, SnapOnRelease], group: Behaviour, doc: "With a stepSize: snap while dragging, only on release, or never." }
+  - { name: live, type: bool, default: true, qt: true, group: Behaviour, doc: "Update the values while dragging. When false, the handle moves but its `value` only changes on release." }
+  - { name: orientation, type: enum, default: Horizontal, qt: Horizontal, prefix: "Qt.", options: [Horizontal, Vertical], group: Look, doc: "Vertical sliders put `from` at the bottom." }
+  - { name: enabled, type: bool, default: true, qt: true, group: Look, doc: "A disabled RangeSlider shows its range but ignores input." }
+  - { name: LayoutMirroring.enabled, type: bool, default: false, qt: false, group: Look, doc: "Right-to-left layout: `from` moves to the right. The handles keep their names, so `first` is then the right-hand one." }
+signals:
+  - { name: first.moved, doc: "The user moved the first handle. Write the handler as `first.onMoved`." }
+  - { name: second.moved, doc: "The user moved the second handle: `second.onMoved`." }
+  - { name: first.valueChanged, doc: "`first.value` changed, from the user or from code." }
+  - { name: second.valueChanged, doc: "`second.value` changed, from the user or from code." }
+  - { name: first.pressedChanged, doc: "The first handle was grabbed or let go." }
+  - { name: second.pressedChanged, doc: "The second handle was grabbed or let go." }
+parts:
+  - { name: background, doc: "The track. The filled part between the handles is usually a child sized from `first.visualPosition` to `second.visualPosition`." }
+  - { name: first.handle, doc: "The handle for the lower value." }
+  - { name: second.handle, doc: "The handle for the upper value." }
+body: |
+  first.onMoved: console.log("from", first.value)
+  second.onMoved: console.log("to", second.value)
+related: [Slider, SpinBox, Dial]
+---
+
+## How it works
+
+A `RangeSlider` is two Sliders sharing one track. Instead of one `value` it has two **handle objects**, `first` and `second`, and each one carries its own set of properties:
+
+| Property | Meaning |
+|---|---|
+| `first.value`, `second.value` | The two ends of the range, in your units |
+| `first.position`, `second.position` | The same, as 0.0 to 1.0 along the track |
+| `first.visualPosition`, … | Position flipped for vertical and right-to-left layouts |
+| `first.pressed`, `first.hovered` | Whether that handle is grabbed or under the pointer |
+| `first.handle`, `second.handle` | The items drawn for each handle |
+
+Because they're grouped, you write them with a dot: `first.value: 20`, `second.onMoved: …`. The readout under the playground slider shows both values, their positions, and the span between them.
+
+<div class="callout tip"><span>💡</span><p>The handles can't cross. Drag the left handle past the right one and it stops: <code>first.value</code> is always less than or equal to <code>second.value</code>.</p></div>
+
+## Which handle moves?
+
+- Press **on a handle** to drag that handle.
+- Press **on the track** and the **nearer** handle jumps there.
+- With the keyboard, **Tab** moves focus from the first handle to the second, and the **arrow keys** move the focused one by `stepSize` (or a tenth of the range when `stepSize` is 0).
+
+## Setting both values from code
+
+Changing the two values one at a time can fail. Say the range is 20 to 30 and you want 50 to 60: setting `first.value = 50` first is clamped to 30, because it can't pass `second`. Set both together with **`setValues()`**:
+
+```qml
+RangeSlider {
+    id: price
+    from: 0; to: 500
+    Button {
+        text: "Mid-range"
+        onClicked: price.setValues(100, 250)
+    }
+}
+```
+
+`setValues(first, second)` checks both values against each other only after setting them, so the order doesn't matter.
+
+## A price filter
+
+```qml
+ColumnLayout {
+    Label {
+        text: "€%1 – €%2".arg(Math.round(range.first.value)).arg(Math.round(range.second.value))
+    }
+    RangeSlider {
+        id: range
+        Layout.fillWidth: true
+        from: 0; to: 500; stepSize: 10
+        snapMode: RangeSlider.SnapAlways
+        first.value: 50; second.value: 300
+        first.onMoved: products.minPrice = first.value
+        second.onMoved: products.maxPrice = second.value
+    }
+}
+```
+
+## Customizing the look
+
+```qml
+RangeSlider {
+    id: control
+    background: Rectangle {
+        x: control.leftPadding
+        y: control.topPadding + control.availableHeight / 2 - height / 2
+        width: control.availableWidth; height: 4; radius: 2
+        color: "#2b3644"
+        Rectangle {   // the picked range
+            x: control.first.visualPosition * parent.width
+            width: (control.second.visualPosition - control.first.visualPosition) * parent.width
+            height: parent.height; radius: 2
+            color: "#41cd52"
+        }
+    }
+    first.handle: Rectangle {
+        x: control.leftPadding + control.first.visualPosition * (control.availableWidth - width)
+        y: control.topPadding + control.availableHeight / 2 - height / 2
+        width: 20; height: 20; radius: 10
+        color: control.first.pressed ? "#e0e0e0" : "white"
+    }
+    // second.handle: the same, with control.second
+}
+```
+
+## Common pitfalls
+
+- **Both handles sit at the right end:** `to` is still 1.0, so `second.value: 70` was clamped to 1.
+- **A value won't go where you set it:** the other handle is in the way. Use `setValues()`.
+- **`onMoved` is an error:** RangeSlider has no `moved` signal of its own. Use `first.onMoved` or `second.onMoved`.

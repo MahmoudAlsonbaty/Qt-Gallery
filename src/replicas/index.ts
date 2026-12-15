@@ -14,6 +14,11 @@ import Dial from './Dial.svelte';
 import TextField from './TextField.svelte';
 import ComboBox from './ComboBox.svelte';
 import Frame from './Frame.svelte';
+import RangeSlider from './RangeSlider.svelte';
+import TextArea from './TextArea.svelte';
+import DelayButton from './DelayButton.svelte';
+import GroupBox from './GroupBox.svelte';
+import ToolTip from './ToolTip.svelte';
 
 // Map a component's `replica` field to its Svelte implementation.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -33,4 +38,9 @@ export const replicas: Record<string, Component<any>> = {
   TextField,
   ComboBox,
   Frame,
+  RangeSlider,
+  TextArea,
+  DelayButton,
+  GroupBox,
+  ToolTip,
 };

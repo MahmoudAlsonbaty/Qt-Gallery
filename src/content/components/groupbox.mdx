@@ -1,0 +1,102 @@
+---
+name: GroupBox
+module: QtQuick.Controls
+category: containers
+since: "6.0"
+inherits: Frame
+summary: A Frame with a title, for grouping related controls under a heading.
+replica: GroupBox
+props:
+  - { name: title, type: string, default: "Backup", qt: "", doc: "The heading. Clear it and the label disappears, and with it the extra top padding." }
+  - { name: padding, type: int, default: 12, qt: 12, min: 0, max: 40, group: Layout, doc: "The space between the frame and the content on every side. The top also gets the label's height." }
+  - { name: spacing, type: int, default: 6, qt: 6, min: 0, max: 30, group: Layout, doc: "The gap between the label and the frame. Watch the readout add it into `topPadding`." }
+  - { name: checkableTitle, type: bool, default: false, virtual: true, group: Label, doc: "Not a property: it replaces the label with a CheckBox and binds the content's `enabled` to it, the usual way to make a group you can switch off." }
+  - { name: palette.mid, type: color, default: "#bdbebf", qt: "#bdbebf", group: Look, doc: "The frame colour in the Basic style. Other styles use their own colours." }
+  - { name: enabled, type: bool, default: true, qt: true, group: Look, doc: "Disables the title and everything inside the group." }
+signals:
+  - { name: titleChanged, doc: "The change signal of `title`." }
+  - { name: toggled, doc: "From the CheckBox label, when checkableTitle is on: the group was switched on or off." }
+parts:
+  - { name: background, doc: "The frame. It starts below the label, so the label isn't boxed in." }
+  - { name: label, doc: "The title. By default a Label showing `title`; you can replace it with any item, such as a CheckBox." }
+  - { name: contentItem, doc: "Where the children go, below the label and inside the padding." }
+body: |
+  ?checkableTitle=true: label: CheckBox {
+  ?checkableTitle=true:     id: titleBox
+  ?checkableTitle=true:     checked: true
+  ?checkableTitle=true:     text: parent.title
+  ?checkableTitle=true: }
+  ColumnLayout {
+  ?checkableTitle=true:     enabled: titleBox.checked
+      RadioButton { text: "Daily"; checked: true }
+      RadioButton { text: "Weekly" }
+      RadioButton { text: "Monthly" }
+  }
+imports: [QtQuick, QtQuick.Controls, QtQuick.Layouts]
+related: [Frame, Pane, CheckBox, RadioButton]
+---
+
+## How it works
+
+A `GroupBox` is a **Frame** with one more delegate part: a **`label`** that shows the `title`. It's built in three layers, which you can see with **Anatomy** on:
+
+- **`label`**: the title, above the frame.
+- **`background`**: the frame. It starts *below* the label.
+- **`contentItem`**: your controls, inside the padding.
+
+To make room for the label, a GroupBox adds the label's height to the top padding:
+
+```
+topPadding = padding + label.implicitHeight + spacing
+```
+
+The readout under the playground adds it up. Change `spacing` or clear the `title` and watch the content move.
+
+## When to use a GroupBox
+
+Use a GroupBox when a group of controls needs a **name**: a settings section, or a set of RadioButtons that answer one question.
+
+| Use | When you want |
+|---|---|
+| **Pane** | Background and padding, no border |
+| **Frame** | A border, no title |
+| **GroupBox** | A border and a title |
+
+RadioButtons in one GroupBox are a good fit: RadioButtons with the same parent are **auto-exclusive**, so the box both labels the question and groups the answers.
+
+## A group you can switch off
+
+`label` is a delegate like any other, so you can put a CheckBox there and use it to enable the whole group. Turn on **checkableTitle** in the playground to see it, and look at the snippet:
+
+```qml
+GroupBox {
+    title: qsTr("Backup")
+    label: CheckBox {
+        id: titleBox
+        checked: true
+        text: parent.title
+    }
+    ColumnLayout {
+        enabled: titleBox.checked
+        RadioButton { text: "Daily"; checked: true }
+        RadioButton { text: "Weekly" }
+    }
+}
+```
+
+Setting `enabled` on the one ColumnLayout disables everything inside it, because `enabled` is passed down to children.
+
+## Style differences
+
+| Style | Title | Frame |
+|---|---|---|
+| Basic | Above, plain | Thin grey border (`palette.mid`) |
+| Material | Above, in the secondary text colour | A rounded card |
+| Universal | Above | 2-pixel border |
+| Fusion | **Set into** the border line | Thin border, rounded corners |
+
+## Common pitfalls
+
+- **The content overlaps the title:** you replaced `background` and set `y: 0`. Start it at `topPadding - bottomPadding`, as the styles do.
+- **The group has no size:** several children with no single parent. Wrap them in a `ColumnLayout`.
+- **Clearing the title leaves a gap:** a custom `label` is still there. A label is only hidden when there's no title and no custom label.

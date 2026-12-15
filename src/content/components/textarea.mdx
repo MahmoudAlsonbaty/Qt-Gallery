@@ -1,0 +1,91 @@
+---
+name: TextArea
+module: QtQuick.Controls
+category: input
+since: "6.0"
+inherits: TextEdit
+summary: Multi-line editable text, plain or rich, with a styled background and a placeholder.
+replica: TextArea
+props:
+  - { name: text, type: string, default: "Shopping list:\n- **milk**\n- eggs\nRecipes at [example.com](https://example.com)", qt: "", live: true, doc: "The whole text. Type in the playground and it updates here; `\\n` starts a new line. With textFormat set to MarkdownText it's rendered instead." }
+  - { name: placeholderText, type: string, default: "Write something…", qt: "", doc: "Grey hint shown while `text` is empty. Clear the text to see it." }
+  - { name: wrapMode, type: enum, default: WordWrap, qt: NoWrap, prefix: "TextEdit.", options: [NoWrap, WordWrap, WrapAnywhere, Wrap], group: Text, doc: "How long lines break. Qt's default is NoWrap, so most TextAreas set WordWrap. Shrink `width` to compare: Wrap breaks at words and only splits a word that can't fit." }
+  - { name: textFormat, type: enum, default: AutoText, qt: AutoText, prefix: "TextEdit.", options: [PlainText, AutoText, RichText, MarkdownText], group: Text, doc: "How `text` is read. AutoText renders HTML only if the text looks like HTML. Try MarkdownText with the default text, then click the link." }
+  - { name: horizontalAlignment, type: enum, default: AlignLeft, qt: AlignLeft, prefix: "TextEdit.", options: [AlignLeft, AlignHCenter, AlignRight, AlignJustify], group: Text, doc: "Where each line sits. AlignJustify stretches wrapped lines to both edges." }
+  - { name: font.pixelSize, type: int, default: 14, qt: 14, min: 9, max: 28, group: Text, doc: "Text size. Only written once changed." }
+  - { name: width, type: int, default: 280, min: 120, max: 420, group: Size, doc: "The width wrapping works against. In a layout use `Layout.fillWidth: true`." }
+  - { name: height, type: int, default: 0, qt: 0, min: 0, max: 300, group: Size, doc: "0 here means not set: the TextArea grows with its text. Set it to 80 and type a few lines: the text runs past the edge, because a TextArea doesn't scroll by itself." }
+  - { name: readOnly, type: bool, default: false, qt: false, group: Behaviour, doc: "The text can be selected and copied, not changed. Handy for logs and licence text." }
+  - { name: selectByMouse, type: bool, default: true, qt: true, group: Behaviour, doc: "Drag to select. True by default since Qt 6.4; turn it off for touch-first UIs where a drag should scroll." }
+  - { name: enabled, type: bool, default: true, qt: true, group: Behaviour, doc: "A disabled TextArea is dimmed and can't take focus." }
+signals:
+  - { name: textChanged, doc: "The text changed, from typing or from code." }
+  - { name: editingFinished, doc: "The TextArea lost focus after the text was edited. (Enter adds a line, so unlike TextField it doesn't finish editing.)" }
+  - { name: linkActivated, args: "link", doc: "A link in rich or Markdown text was clicked. Nothing opens until you handle it." }
+  - { name: cursorPositionChanged, doc: "The cursor moved. Read `cursorPosition`." }
+parts:
+  - { name: background, doc: "The frame behind the text." }
+  - { name: contentItem, doc: "There isn't one: TextArea is a TextEdit itself and draws the text inside its padding." }
+body: |
+  onLinkActivated: (link) => Qt.openUrlExternally(link)
+related: [TextField, ScrollView, Label]
+---
+
+## How it works
+
+`TextArea` is to **TextEdit** what TextField is to TextInput: the bare QtQuick text editor with a styled `background`, padding and a `placeholderText`. Everything TextEdit has works on it directly: `cursorPosition`, `selectedText`, `lineCount`, `textDocument`, `select()`, `insert()`, `undo()` and more.
+
+The readout under the playground shows three of those as you type: **`lineCount`** (wrapped lines count too), **`length`** and **`cursorPosition`**.
+
+| You want | Use |
+|---|---|
+| One line: a name, a search, a password | **TextField** |
+| Several lines: a message, notes, a description | **TextArea** |
+| Read-only text that should still be selectable | **TextArea** with `readOnly: true` |
+| Text that isn't selectable at all | **Label** |
+
+## Wrapping
+
+TextEdit's default is `NoWrap`: a long line just keeps going. You nearly always want **`wrapMode: TextEdit.Wrap`** or **`WordWrap`**:
+
+- **WordWrap** breaks only between words. A very long word (a URL) still sticks out.
+- **WrapAnywhere** breaks anywhere, even mid-word.
+- **Wrap** breaks between words when it can and mid-word only when it must. It's the safest choice.
+
+Set `width` to 140 in the playground and switch between them.
+
+## Scrolling: put it in a ScrollView
+
+A TextArea has no scroll bars of its own. Give it a fixed height and the text simply runs past the edge; set `height` to 80 in the playground to see it. The fix is to put it in a **ScrollView**, which then takes over the height:
+
+```qml
+ScrollView {
+    width: 300; height: 120
+    TextArea {
+        wrapMode: TextEdit.Wrap
+        placeholderText: "Write a message…"
+    }
+}
+```
+
+With a TextArea as its only child, ScrollView knows to give it a styled background, keep the cursor in view while you type, and scroll with the mouse wheel. Don't set the TextArea's own `height` in this case.
+
+## Rich text and Markdown
+
+`textFormat` decides how `text` is read:
+
+| Format | `text` is |
+|---|---|
+| `PlainText` | Shown exactly as written |
+| `AutoText` (default) | HTML if it looks like HTML, otherwise plain |
+| `RichText` | A subset of HTML 4: `<b>`, `<i>`, `<a>`, `<ul>`, `<table>`, `<font color>`… |
+| `MarkdownText` | CommonMark plus GitHub tables and task lists (Qt 5.14+) |
+
+Switch the playground to **MarkdownText**: the list and the bold text render, and clicking the link fires **`linkActivated`** in the console. Qt never opens links for you; the snippet shows the usual handler. To get the edited text back as Markdown or HTML, read `getText()`, or the document through `textDocument`.
+
+## Common pitfalls
+
+- **The text runs off the right edge:** `wrapMode` is still NoWrap.
+- **The TextArea grows forever and pushes everything down:** it's in a Column or Layout with no height limit. Put it in a ScrollView with a fixed height.
+- **Links do nothing:** handle `onLinkActivated`. For hover feedback, read `hoveredLink`.
+- **`editingFinished` never fires on Enter:** in a multi-line field, Enter adds a line. It fires when focus leaves.

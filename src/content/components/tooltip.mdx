@@ -1,0 +1,128 @@
+---
+name: ToolTip
+module: QtQuick.Controls
+category: indicators
+since: "6.0"
+inherits: Popup
+summary: A small text bubble that explains a control when you hover over it or press and hold.
+replica: ToolTip
+props:
+  - { name: text, type: string, default: "Save the file (Ctrl+S)", qt: "", doc: "What the tip says. Keep it short; a tip is read in passing." }
+  - { name: delay, type: int, default: 500, qt: 0, min: 0, max: 3000, step: 50, group: Timing, doc: "Milliseconds to wait after `visible` becomes true before showing. Qt's default is 0, which flashes tips as the pointer crosses the window; around 500 feels calm. Watch the grey bar fill while it waits." }
+  - { name: timeout, type: int, default: -1, qt: -1, min: -1, max: 10000, step: 100, group: Timing, doc: "Milliseconds before the tip hides itself. -1 means never: it stays until `visible` turns false. The accent bar runs down while it counts." }
+  - { name: showOn, type: enum, default: Hover, options: [Hover, Pressed, Always], virtual: true, group: Visibility, doc: "Not a property: it picks what `visible` is bound to. Hover is the desktop habit; Pressed suits touch screens, where there's no hover." }
+  - { name: placement, type: enum, default: Above, options: [Above, Below], virtual: true, group: Visibility, doc: "Not a property: Below writes a `y` that puts the tip under the control. By default the style centres it above." }
+  - { name: maxWidth, type: int, default: 0, min: 0, max: 300, virtual: true, group: Look, doc: "Not a property: it writes `width`. 0 means not set. A ToolTip with a fixed width wraps its text onto several lines." }
+  - { name: padding, type: int, default: 6, qt: 6, min: 0, max: 24, group: Look, doc: "Space around the text. 6 in the Basic style; Material uses more on the sides." }
+  - { name: font.pixelSize, type: int, default: 14, qt: 14, min: 9, max: 24, group: Look, doc: "Text size. Most styles draw tips a little smaller than body text." }
+signals:
+  - { name: aboutToShow, doc: "From Popup: the tip is about to appear, after `delay`." }
+  - { name: opened, doc: "From Popup: the tip has appeared." }
+  - { name: aboutToHide, doc: "From Popup: the tip is about to go, because `visible` turned false or `timeout` ran out." }
+  - { name: closed, doc: "From Popup: the tip is gone." }
+parts:
+  - { name: background, doc: "The bubble." }
+  - { name: contentItem, doc: "The Text showing `text`. It wraps when the ToolTip has a fixed width." }
+body: |
+  ?showOn=Hover: visible: parent.hovered
+  ?showOn=Pressed: visible: parent.pressed
+  ?showOn=Always: visible: true
+  ?placement=Below: y: parent.height + 3
+  ?maxWidth!=0: width: {{maxWidth}}
+example: |
+  import QtQuick
+  import QtQuick.Controls
+
+  Pane {
+      Button {
+          anchors.centerIn: parent
+          text: "Save"
+
+          {{snippet}}
+      }
+  }
+related: [Button, Popup, Label]
+---
+
+## How it works
+
+A `ToolTip` is a **Popup**: it floats above everything else and isn't laid out with its siblings. You make it appear by setting **`visible`**, almost always bound to the control it explains:
+
+```qml
+Button {
+    text: "Save"
+    ToolTip {
+        text: "Save the file (Ctrl+S)"
+        visible: parent.hovered
+        delay: 500
+    }
+}
+```
+
+Then **`delay`** and **`timeout`** shape *when* it shows. Hover the playground button and watch the bar under it: grey while the delay counts up, accent once the tip is showing and the timeout counts down.
+
+<div class="callout tip"><span>💡</span><p>The playground starts with <code>delay: 500</code>. Set it to 0, Qt's default, and move the pointer quickly across the button: the tip flickers. A short delay is kinder.</p></div>
+
+## The attached ToolTip: the short way
+
+For the everyday case you don't have to declare a ToolTip at all. Every item can use the **attached** properties, which share one ToolTip instance across the whole app:
+
+```qml
+Button {
+    text: "Save"
+    ToolTip.visible: hovered
+    ToolTip.text: qsTr("Save the file (Ctrl+S)")
+    ToolTip.delay: 500
+}
+```
+
+| | Attached (`ToolTip.text: …`) | Declared (`ToolTip { … }`) |
+|---|---|---|
+| Lines of code | Fewest | A few more |
+| Instances | One shared by every control | One per tip |
+| Two tips at once | No: showing one hides the other | Yes |
+| Restyle one tip | No | Yes |
+
+Use the attached form unless you need a custom look or more than one tip on screen. To pop a tip up from code, for example after a copy, call **`ToolTip.show(text, timeout)`**:
+
+```qml
+Button {
+    text: "Copy link"
+    onClicked: {
+        clipboard.copy(url)
+        ToolTip.show(qsTr("Copied"), 1500)
+    }
+}
+```
+
+## Hover, press, or always
+
+`visible` is just a bool, so bind it to whatever fits:
+
+| `visible:` | Good for |
+|---|---|
+| `parent.hovered` | Mouse and trackpad |
+| `parent.pressed` | Touch screens: press and hold to see the tip |
+| `true` with a `timeout` | Onboarding hints that show once, then go |
+
+Switch **showOn** in the playground. With **Always** and a timeout, the tip shows once and then stays hidden, because `visible` never changes again.
+
+## Placement and width
+
+By default each style centres the tip **above** its parent, 3 pixels off. Set `x` and `y` to move it; they're relative to the parent:
+
+```qml
+ToolTip {
+    y: parent.height + 3          // below
+    x: parent.width - width       // right-aligned
+}
+```
+
+If the tip would leave the window, the Popup moves it back inside. Long text doesn't wrap until the tip has a **width**; try **maxWidth** in the playground.
+
+## Common pitfalls
+
+- **The tip never shows:** nothing sets `visible`. A ToolTip doesn't watch hover by itself.
+- **Showing one attached tip hides another:** they share one instance. Declare a separate `ToolTip { }` for the second.
+- **The tip can't be seen on touch screens:** there's no hover. Bind `visible` to `pressed`, or to a long press.
+- **It shows behind a Popup:** give it a higher `z` than the Popup, or make the tip a child of the Popup's content.

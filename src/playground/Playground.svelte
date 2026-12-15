@@ -27,7 +27,8 @@
 
   let real = $state(false);
   let runnerOk = $state(false);
-  const doc = $derived(asDocument(imports(def), snippet(def, values)));
+  // A component that can't be a root item (a ToolTip, a Popup) supplies an `example` that hosts it.
+  const doc = $derived(def.example ? fullExample(def, values) : asDocument(imports(def), snippet(def, values)));
   const labHref = $derived(url('/lab') + '#' + encodeURIComponent(fullExample(def, values)));
 
   onMount(() => {
