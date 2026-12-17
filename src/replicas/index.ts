@@ -19,6 +19,11 @@ import TextArea from './TextArea.svelte';
 import DelayButton from './DelayButton.svelte';
 import GroupBox from './GroupBox.svelte';
 import ToolTip from './ToolTip.svelte';
+import ToolButton from './ToolButton.svelte';
+import Tumbler from './Tumbler.svelte';
+import PageIndicator from './PageIndicator.svelte';
+import TabBar from './TabBar.svelte';
+import ScrollBar from './ScrollBar.svelte';
 
 // Map a component's `replica` field to its Svelte implementation.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -43,4 +48,9 @@ export const replicas: Record<string, Component<any>> = {
   DelayButton,
   GroupBox,
   ToolTip,
+  ToolButton,
+  Tumbler,
+  PageIndicator,
+  TabBar,
+  ScrollBar,
 };

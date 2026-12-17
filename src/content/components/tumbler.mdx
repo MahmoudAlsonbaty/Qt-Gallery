@@ -1,0 +1,136 @@
+---
+name: Tumbler
+module: QtQuick.Controls
+category: input
+since: "6.0"
+inherits: Control
+summary: A spinning wheel of items you flick to pick one, like the hour and minute wheels of a time picker.
+replica: Tumbler
+props:
+  - { name: model, type: int, default: 24, min: 1, max: 60, always: true, group: Model, doc: "What the wheel shows. A number n gives 0 to n-1; a JS array or a ListModel works too. Changing it resets `currentIndex`." }
+  - { name: currentIndex, type: int, default: 0, qt: 0, min: 0, max: 59, live: true, group: Model, doc: "The item in the middle of the wheel. Flick, drag, scroll or use the arrow keys and watch it change." }
+  - { name: visibleItemCount, type: int, default: 5, qt: 5, min: 1, max: 9, group: Model, doc: "How many items fit in the height. Each item gets `height / visibleItemCount` pixels. Use an odd number so one item sits exactly in the middle." }
+  - { name: wrap, type: enum, default: auto, options: [auto, "true", "false"], virtual: true, group: Model, doc: "Whether the wheel loops round from the last item to the first. Left unset (auto), it wraps only when `count` is at least `visibleItemCount`. Setting it also swaps the contentItem from a PathView to a ListView; see below." }
+  - { name: width, type: int, default: 60, qt: 60, min: 40, max: 160, group: Size, doc: "60 pixels by default in the Basic style, enough for two digits." }
+  - { name: height, type: int, default: 200, qt: 200, min: 80, max: 320, step: 10, group: Size, doc: "With `visibleItemCount` this sets each item's height. A taller Tumbler with the same count gives bigger, easier targets." }
+  - { name: font.pixelSize, type: int, default: 14, qt: 14, min: 9, max: 32, group: Look, doc: "Size of the items' text. The default delegate is a Text using the control's font." }
+  - { name: customDelegate, type: bool, default: false, virtual: true, group: Look, doc: "Not a property: it writes a `delegate` that zero-pads the numbers (07, not 7) and shrinks items by their `Tumbler.displacement`, the attached property every Tumbler delegate gets." }
+  - { name: wheelEnabled, type: bool, default: true, qt: true, group: Input, doc: "From Control. Lets the mouse wheel turn the Tumbler. Turn it off when the Tumbler sits inside something that scrolls." }
+  - { name: enabled, type: bool, default: true, qt: true, group: Input, doc: "A disabled Tumbler is dimmed and can't be turned." }
+signals:
+  - { name: currentIndexChanged, doc: "The middle item changed. It fires while you drag, every time an item crosses the middle, not only when the wheel stops." }
+  - { name: movingChanged, doc: "`moving` turned true or false: the wheel started or stopped turning. Use `onMovingChanged: if (!moving) …` to react only once it comes to rest." }
+  - { name: countChanged, doc: "The number of items changed because the model changed." }
+  - { name: wrapChanged, doc: "`wrap` changed, either because you set it or because the count crossed `visibleItemCount`." }
+parts:
+  - { name: background, doc: "Empty in every built-in style. A good place for a band behind the middle row." }
+  - { name: contentItem, doc: "A PathView when the Tumbler wraps, a ListView when it doesn't. It creates and moves the delegates." }
+  - { name: delegate, doc: "One per model item. It can read the attached `Tumbler.displacement` (how far it is from the middle) and `Tumbler.tumbler`." }
+body: |
+  ?wrap!=auto: wrap: {{wrap}}
+  ?customDelegate=true: delegate: Text {
+  ?customDelegate=true:     required property var modelData
+  ?customDelegate=true:     text: String(modelData).padStart(2, "0")
+  ?customDelegate=true:     font: Tumbler.tumbler.font
+  ?customDelegate=true:     color: Tumbler.tumbler.palette.text
+  ?customDelegate=true:     horizontalAlignment: Text.AlignHCenter
+  ?customDelegate=true:     verticalAlignment: Text.AlignVCenter
+  ?customDelegate=true:     opacity: 1.0 - Math.abs(Tumbler.displacement) / (Tumbler.tumbler.visibleItemCount / 2)
+  ?customDelegate=true:     scale: 1.0 - Math.abs(Tumbler.displacement) * 0.12
+  ?customDelegate=true: }
+related: [SpinBox, ComboBox, PathView, ListView, Dial]
+---
+
+## How it works
+
+A `Tumbler` is a **Control** whose `contentItem` is a view of your `model`. The item in the middle is the **current** one; `currentIndex` always names it.
+
+The height is split evenly between the visible items:
+
+```
+item height = height / visibleItemCount
+```
+
+So `visibleItemCount` doesn't add rows to a fixed-size list; it makes each row **smaller**. Change it in the playground and watch the rows squeeze or stretch.
+
+## Wrapping, and why it changes the view
+
+`wrap` decides whether the wheel loops round from the last item back to the first. Leave it unset and the Tumbler decides for you:
+
+| `count` vs `visibleItemCount` | Default `wrap` |
+|---|---|
+| `count >= visibleItemCount` | `true`: it loops |
+| `count < visibleItemCount` | `false`: it stops at the ends |
+
+That's sensible: a loop of three items in a five-item window would show the same item twice. Set `model` to 3 in the playground to see it switch.
+
+Under the hood the two modes use **different views**: a `PathView` when wrapping (a path loops naturally) and a `ListView` when not. If you write your own `contentItem`, give it both cases, as the built-in styles do.
+
+## The attached properties
+
+Every delegate gets two **attached** properties:
+
+- **`Tumbler.displacement`**: how far this item is from the middle, in items. 0 in the middle, ±1 one row away, ±2 two rows away, and fractions in between while the wheel moves. The sign tells you the side, so take `Math.abs()` for a symmetric effect.
+- **`Tumbler.tumbler`**: the Tumbler itself, for reading its `font`, `palette` or `visibleItemCount`.
+
+The default delegate uses `displacement` to fade items towards the edges. Turn on **customDelegate** to see one that also shrinks them and pads the numbers:
+
+```qml
+Tumbler {
+    model: 60
+    delegate: Text {
+        required property var modelData
+        text: String(modelData).padStart(2, "0")
+        horizontalAlignment: Text.AlignHCenter
+        verticalAlignment: Text.AlignVCenter
+        opacity: 1.0 - Math.abs(Tumbler.displacement) / (Tumbler.tumbler.visibleItemCount / 2)
+    }
+}
+```
+
+## Building a time picker
+
+Put Tumblers side by side and read their `currentIndex`:
+
+```qml
+Row {
+    Tumbler { id: hours; model: 24 }
+    Tumbler { id: minutes; model: 60 }
+    Tumbler { id: amPm; model: ["AM", "PM"] }    // 2 < 5, so it doesn't wrap
+}
+// The chosen time: hours.currentIndex, minutes.currentIndex
+```
+
+`currentIndexChanged` fires every time an item passes the middle while the wheel spins. To act only on the final choice, wait until `moving` is false:
+
+```qml
+Tumbler {
+    onMovingChanged: if (!moving) save(currentIndex)
+}
+```
+
+## Style differences
+
+All four styles draw the Tumbler the same way: plain text, fading towards the edges, with no background and no selection band. Only the colours and the font change. If you want a band behind the middle row, as on a phone, add it yourself in the `background`:
+
+```qml
+Tumbler {
+    id: t
+    background: Rectangle {
+        y: t.height / 2 - height / 2
+        width: t.width
+        height: t.height / t.visibleItemCount
+        color: Qt.alpha(t.palette.highlight, 0.15)
+        radius: 6
+    }
+}
+```
+
+Turn **Anatomy** on in the playground to see where the middle row is: the outline marks the slot the current item rests in.
+
+## Common pitfalls
+
+- **Setting currentIndex does nothing:** you set it before `model`. Set the model first, or bind `currentIndex` after the model is ready.
+- **The current item isn't in the middle:** `visibleItemCount` is even, so no row sits exactly in the centre. Use an odd number.
+- **The wheel jumps when the model changes:** a new model resets `currentIndex`. Keep the model stable.
+- **Scrolling a page also turns the Tumbler:** set `wheelEnabled: false`.

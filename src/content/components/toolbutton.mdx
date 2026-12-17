@@ -1,0 +1,150 @@
+---
+name: ToolButton
+module: QtQuick.Controls
+category: buttons
+since: "6.0"
+inherits: Button
+summary: A compact, usually icon-only button for toolbars. Clicking it leaves the keyboard focus where it was.
+replica: ToolButton
+props:
+  - { name: text, type: string, default: "Save", qt: "", doc: "The label. With `display: IconOnly` it isn't drawn, but keep it: screen readers announce it, and an attached ToolTip can reuse it." }
+  - { name: iconName, type: enum, default: document-save, options: [document-save, edit-cut, edit-copy, format-text-bold, none], virtual: true, group: Icon, doc: "Not a property: it writes `icon.name`, a name from the platform's icon theme. Choose none to see a text-only ToolButton." }
+  - { name: display, type: enum, default: TextBesideIcon, qt: TextBesideIcon, prefix: "AbstractButton.", options: [IconOnly, TextOnly, TextBesideIcon, TextUnderIcon], group: Icon, doc: "How the icon and the text share the button. Toolbars mostly use IconOnly; TextUnderIcon is the large toolbar of older desktop apps." }
+  - { name: icon.width, type: int, default: 24, qt: 24, min: 12, max: 48, group: Icon, doc: "The width the icon is drawn at. A larger icon makes the button grow, because the implicit size follows the content." }
+  - { name: icon.height, type: int, default: 24, qt: 24, min: 12, max: 48, group: Icon, doc: "The height the icon is drawn at. Keep it equal to `icon.width` unless the icon is not square." }
+  - { name: spacing, type: int, default: 6, qt: 6, min: 0, max: 24, group: Icon, doc: "The gap between the icon and the text. Has no effect with IconOnly or TextOnly." }
+  - { name: checkable, type: bool, default: false, qt: false, group: Checking, doc: "The button stays down when clicked, like Bold in a text editor. Each click flips `checked`." }
+  - { name: checked, type: bool, default: false, qt: false, live: true, group: Checking, doc: "Whether a checkable button is on. Clicking writes it, which breaks any binding you gave it." }
+  - { name: autoExclusive, type: bool, default: false, qt: false, group: Checking, doc: "Checkable buttons with the same parent behave like RadioButtons: checking one unchecks the others. Useful for left/centre/right alignment buttons." }
+  - { name: autoRepeat, type: bool, default: false, qt: false, group: Repeat, doc: "Holding the button down repeats `pressed`, `released` and `clicked`, like a zoom-in button. Hold the playground button and watch the counter." }
+  - { name: autoRepeatDelay, type: int, default: 300, qt: 300, min: 0, max: 1500, step: 50, group: Repeat, doc: "Milliseconds of holding before the first repeat. Only used with `autoRepeat`." }
+  - { name: autoRepeatInterval, type: int, default: 100, qt: 100, min: 20, max: 1000, step: 10, group: Repeat, doc: "Milliseconds between repeats once they've started." }
+  - { name: focusPolicy, type: enum, default: TabFocus, qt: TabFocus, prefix: "Qt.", options: [NoFocus, TabFocus, ClickFocus, StrongFocus], group: Focus, doc: "The big difference from Button. A ToolButton defaults to TabFocus: Tab can reach it, but a click doesn't take focus, so the text you're typing in keeps it. Try StrongFocus and click the button while typing in the field." }
+  - { name: padding, type: int, default: 6, qt: 6, min: 0, max: 24, group: Look, doc: "Space between the background and the content. 6 in the Basic style, which gives a 36-pixel button around a 24-pixel icon." }
+  - { name: font.pixelSize, type: int, default: 14, qt: 14, min: 9, max: 24, group: Look, doc: "Size of the text." }
+  - { name: enabled, type: bool, default: true, qt: true, group: Look, doc: "A disabled button is greyed out and ignores clicks and keys." }
+signals:
+  - { name: clicked, doc: "Pressed and released inside the button. With autoRepeat it fires again on every repeat." }
+  - { name: pressed, doc: "The mouse, finger or Space key went down on it." }
+  - { name: released, doc: "The press ended, inside the button or not." }
+  - { name: toggled, doc: "A checkable button was clicked and `checked` changed. Not emitted when code sets `checked`." }
+  - { name: pressAndHold, doc: "Held for about 800 ms. Not emitted when autoRepeat is on." }
+  - { name: canceled, doc: "The press was taken away, for example by a Flickable that started scrolling." }
+  - { name: doubleClicked, doc: "Two clicks in quick succession." }
+parts:
+  - { name: background, doc: "The square behind the icon. In most styles it's invisible until you hover, press or check the button." }
+  - { name: contentItem, doc: "An IconLabel that lays out `icon` and `text` according to `display`." }
+body: |
+  ?iconName!=none: icon.name: "{{iconName}}"
+example: |
+  import QtQuick
+  import QtQuick.Controls
+  import QtQuick.Layouts
+
+  ApplicationWindow {
+      width: 640
+      height: 480
+      visible: true
+      title: "ToolButton demo"
+
+      header: ToolBar {
+          RowLayout {
+              anchors.fill: parent
+              {{snippet}}
+              ToolSeparator {}
+              ToolButton { icon.name: "edit-cut"; text: qsTr("Cut"); display: AbstractButton.IconOnly }
+              ToolButton { icon.name: "edit-copy"; text: qsTr("Copy"); display: AbstractButton.IconOnly }
+              Item { Layout.fillWidth: true }
+          }
+      }
+
+      TextArea {
+          anchors.fill: parent
+          placeholderText: qsTr("Type here, then click a tool button: the cursor stays.")
+      }
+  }
+related: [Button, RoundButton, ToolTip, ToolBar, ButtonGroup]
+---
+
+## How it works
+
+`ToolButton` is a **Button** with three changes made for toolbars:
+
+1. **The background hides** until you hover, press or check it, so a row of tool buttons reads as a row of icons, not a row of boxes.
+2. **It's smaller**: less padding, sized around a 24-pixel icon.
+3. **It doesn't take focus when clicked.** `focusPolicy` is `Qt.TabFocus` instead of `Qt.StrongFocus`.
+
+Everything else, the signals, `checkable`, `autoRepeat`, `display`, comes from **AbstractButton** and works just like it does on a Button.
+
+## Why focus matters
+
+Type something in the field next to the playground button, then click the button. The field **keeps its focus**, and the readout says so. That's what you want from a toolbar: click **Bold** and keep typing.
+
+Now switch `focusPolicy` to **StrongFocus** and try again. The click moves focus to the button, and your typing goes nowhere. This is the most common reason a hand-made toolbar of plain Buttons feels wrong.
+
+| `focusPolicy` | Tab reaches it | A click takes focus |
+|---|---|---|
+| `Qt.NoFocus` | No | No |
+| `Qt.TabFocus` *(ToolButton)* | Yes | No |
+| `Qt.ClickFocus` | No | Yes |
+| `Qt.StrongFocus` *(Button)* | Yes | Yes |
+
+## Icons and display
+
+A tool button usually shows only an icon, but give it **text** anyway:
+
+```qml
+ToolButton {
+    icon.name: "format-text-bold"
+    text: qsTr("Bold")
+    display: AbstractButton.IconOnly
+    checkable: true
+
+    ToolTip.visible: hovered
+    ToolTip.text: text
+}
+```
+
+With `IconOnly` the text isn't drawn, but it's the button's accessible name, and the attached ToolTip shows it on hover. One string serves both.
+
+`icon.name` looks the icon up in the platform's **icon theme**. That works on Linux desktops; on Windows, macOS, Android and the web there's usually no theme, so ship your own icons and use `icon.source` instead:
+
+```qml
+ToolButton { icon.source: "qrc:/icons/save.svg"; text: qsTr("Save") }
+```
+
+The style tints the icon with the text colour. Set `icon.color: "transparent"` to keep a coloured icon's own colours.
+
+## Groups of tool buttons
+
+Make buttons **checkable** for on/off tools (Bold, Italic). For "pick one" tools (align left, centre, right) also set **autoExclusive**, which makes buttons with the same parent behave like RadioButtons:
+
+```qml
+RowLayout {
+    ToolButton { icon.name: "format-justify-left"; checkable: true; autoExclusive: true; checked: true }
+    ToolButton { icon.name: "format-justify-center"; checkable: true; autoExclusive: true }
+    ToolButton { icon.name: "format-justify-right"; checkable: true; autoExclusive: true }
+}
+```
+
+If the buttons don't share a parent, use a **ButtonGroup** instead.
+
+## Repeating buttons
+
+**autoRepeat** turns a held button into a stream of clicks: zoom in, next page, increase volume. The first repeat waits `autoRepeatDelay`; after that one comes every `autoRepeatInterval`. Hold the playground button with autoRepeat on and watch the count. With autoRepeat on, `pressAndHold` is never emitted.
+
+## Style differences
+
+| Style | At rest | Hover | Checked |
+|---|---|---|---|
+| Basic | Invisible | Nothing | Grey square |
+| Material | Invisible | Light tint | Icon in the accent colour |
+| Universal | Invisible | Light tint | Accent-coloured square |
+| Fusion | Invisible | A raised button appears | Sunken button |
+
+## Common pitfalls
+
+- **The icon doesn't show:** `icon.name` found no theme icon. Use `icon.source` with a file you ship.
+- **Clicking a toolbar button stops my typing:** you used `Button`, or set `focusPolicy: Qt.StrongFocus`. Use ToolButton.
+- **A coloured icon turns flat grey:** the style tints icons. Set `icon.color: "transparent"`.
+- **The buttons are different widths:** with text showing, each sizes to its text. Use `IconOnly`, or give them all the same `Layout.preferredWidth`.

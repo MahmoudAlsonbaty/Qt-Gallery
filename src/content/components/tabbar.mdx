@@ -1,0 +1,163 @@
+---
+name: TabBar
+module: QtQuick.Controls
+category: containers
+since: "6.0"
+inherits: Container
+summary: A row of TabButtons that picks one page out of several. It doesn't hold the pages; you pair it with a StackLayout or a SwipeView.
+replica: TabBar
+props:
+  - { name: width, type: int, default: 360, min: 160, max: 560, step: 10, always: true, group: Size, doc: "From Item. TabBar shares this width out between its tabs. Make it narrower than the tabs need and the bar becomes flickable: drag it sideways." }
+  - { name: currentIndex, type: int, default: 0, qt: 0, min: 0, max: 5, live: true, group: Tabs, doc: "From Container. The checked tab. Clicking a tab sets it; bind a StackLayout's `currentIndex` to it to show the matching page." }
+  - { name: tabs, type: int, default: 4, min: 2, max: 6, virtual: true, group: Tabs, doc: "Not a property: how many TabButtons the Repeater makes. Watch them share the width." }
+  - { name: tabSizing, type: enum, default: Fill, options: [Fill, Content, Fixed], virtual: true, group: Tabs, doc: "Not a property: what each TabButton's `width` is. Fill leaves it unset, so the bar shares its width equally. Content writes `width: implicitWidth`, so each tab fits its text. Fixed writes a number." }
+  - { name: tabWidth, type: int, default: 120, min: 50, max: 240, step: 10, virtual: true, group: Tabs, doc: "Not a property: the width written when tabSizing is Fixed. With six tabs at 120 the bar runs out of room and starts to flick." }
+  - { name: position, type: enum, default: Header, qt: Header, prefix: "TabBar.", options: [Header, Footer], group: Placement, doc: "Where the bar sits, so the style can draw it the right way up: in Material the indicator line moves to the top edge for a Footer. Inside a Page's `header` or `footer` it's set for you." }
+  - { name: spacing, type: int, default: 1, qt: 1, min: 0, max: 20, group: Placement, doc: "From Container. The gap between tabs. 1 in the Basic style, which gives the thin lines between its dark tabs." }
+  - { name: font.pixelSize, type: int, default: 14, qt: 14, min: 9, max: 22, group: Look, doc: "Passed down to every TabButton, since fonts are inherited." }
+  - { name: enabled, type: bool, default: true, qt: true, group: Look, doc: "Disables every tab." }
+signals:
+  - { name: currentIndexChanged, doc: "From Container. A different tab is checked, from a click or from code." }
+  - { name: countChanged, doc: "From Container. Tabs were added or removed, for example by the Repeater." }
+  - { name: clicked, doc: "From each TabButton, not the bar: `TabButton { onClicked: … }`." }
+parts:
+  - { name: background, doc: "The bar behind the tabs. Basic paints it in the window colour; Material adds the indicator line." }
+  - { name: contentItem, doc: "A horizontal ListView of the tabs. Being a ListView is what makes an overfull bar flickable." }
+  - { name: delegate, doc: "Each tab is a TabButton: a checkable, auto-exclusive button with no outline." }
+body: |
+  id: bar
+  ?position=Header: anchors.top: parent.top
+  ?position=Footer: anchors.bottom: parent.bottom
+  anchors.horizontalCenter: parent.horizontalCenter
+
+  Repeater {
+      model: ["Home", "Discover", "Activity", "Messages", "Settings", "Profile"].slice(0, {{tabs}})
+      TabButton {
+          required property string modelData
+          text: modelData
+          ?tabSizing=Content: width: implicitWidth
+          ?tabSizing=Fixed: width: {{tabWidth}}
+      }
+  }
+example: |
+  import QtQuick
+  import QtQuick.Controls
+  import QtQuick.Layouts
+
+  ApplicationWindow {
+      width: 640
+      height: 480
+      visible: true
+      title: "TabBar demo"
+
+      {{snippet}}
+
+      StackLayout {
+          anchors.fill: parent
+          anchors.topMargin: bar.position === TabBar.Header ? bar.height : 0
+          anchors.bottomMargin: bar.position === TabBar.Footer ? bar.height : 0
+          currentIndex: bar.currentIndex
+
+          Repeater {
+              model: bar.count
+              Pane {
+                  required property int index
+                  Label { anchors.centerIn: parent; text: "Page " + (index + 1); font.pixelSize: 24 }
+              }
+          }
+      }
+  }
+imports: [QtQuick, QtQuick.Controls, QtQuick.Layouts]
+related: [SwipeView, PageIndicator, StackView, ButtonGroup, ToolBar]
+---
+
+## How it works
+
+A `TabBar` is a **Container** of **TabButtons**. It does two things for them:
+
+- It makes them **exclusive**: checking one unchecks the others, and `currentIndex` says which is checked.
+- It **lays them out** in a row and shares its width between them.
+
+That's all. The TabBar doesn't show pages. You pair it with something that does, through `currentIndex`:
+
+```qml
+TabBar {
+    id: bar
+    width: parent.width
+    TabButton { text: qsTr("Home") }
+    TabButton { text: qsTr("Discover") }
+    TabButton { text: qsTr("Activity") }
+}
+
+StackLayout {
+    width: parent.width
+    currentIndex: bar.currentIndex
+    HomePage {}
+    DiscoverPage {}
+    ActivityPage {}
+}
+```
+
+## How the tabs are sized
+
+This is the part that surprises people. A TabButton's width decides how much room it gets:
+
+| TabButton `width` | What happens |
+|---|---|
+| Not set *(the usual)* | The bar divides its width **equally**: `(width - spacing × (count - 1)) / count` each |
+| `implicitWidth` | Each tab is as wide as its text plus padding |
+| A number | That width, whatever the bar's width |
+
+Tabs with a width and tabs without can be mixed: the ones without share whatever room is left.
+
+When the tabs need more room than the bar has, the bar becomes **flickable**: drag it sideways, or scroll with the mouse wheel. Try it: set **tabSizing** to Fixed, **tabs** to 6, then shrink `width`. The readout shows `contentWidth` passing `width`.
+
+## Header or footer
+
+`position` doesn't move the bar; your anchors or layout do that. It tells the **style** which edge faces the content, so it can draw the right way up. In Material the indicator line runs along the bottom edge of a Header bar and the top edge of a Footer bar. Switch it in the playground with the Material style on.
+
+Put the TabBar in a Page's `header` or `footer` and the Page sets `position` for you:
+
+```qml
+Page {
+    header: TabBar { id: bar; TabButton { text: "One" } TabButton { text: "Two" } }
+    StackLayout { anchors.fill: parent; currentIndex: bar.currentIndex; /* … */ }
+}
+```
+
+## Swiping between tabs
+
+Use a **SwipeView** instead of a StackLayout and bind the two indexes to each other: tapping a tab moves the view, swiping the view moves the tab.
+
+```qml
+TabBar {
+    id: bar
+    currentIndex: view.currentIndex
+    TabButton { text: qsTr("First") }
+    TabButton { text: qsTr("Second") }
+}
+SwipeView {
+    id: view
+    currentIndex: bar.currentIndex
+    FirstPage {}
+    SecondPage {}
+}
+```
+
+Each side only changes when the user acts on it, so this isn't a binding loop.
+
+## Style differences
+
+| Style | Tabs | Current tab |
+|---|---|---|
+| Basic | Dark, with white text, 1 pixel apart | Light, in the window colour |
+| Material | Transparent | Accent-coloured text and a line under it |
+| Universal | Text only, dimmed | Full-strength text |
+| Fusion | Raised desktop tabs | Joined to the content below |
+
+## Common pitfalls
+
+- **The page doesn't change:** nothing reads `currentIndex`. Bind a StackLayout or SwipeView to it.
+- **Tabs are squashed:** with the width unset they share the bar equally, whatever their text. Use `width: implicitWidth` on the TabButtons and let the bar flick.
+- **The bar has no width:** a TabBar outside a layout has only its implicit width. Give it `width: parent.width` or put it in a Page's `header`.
+- **Clicking the current tab again does nothing:** `currentIndex` didn't change, so there's no `currentIndexChanged`. To react to every tap (say, to scroll the page back to the top), use the TabButton's `onClicked`.

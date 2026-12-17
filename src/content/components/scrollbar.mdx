@@ -1,0 +1,169 @@
+---
+name: ScrollBar
+module: QtQuick.Controls
+category: indicators
+since: "6.0"
+inherits: Control
+summary: A draggable bar that shows how much of the content you can see and where you are in it, and lets you move there.
+replica: ScrollBar
+props:
+  - { name: orientation, type: enum, default: Vertical, qt: Vertical, prefix: "Qt.", options: [Vertical, Horizontal], group: Geometry, doc: "Which way it runs. An attached `ScrollBar.horizontal` sets this for you." }
+  - { name: size, type: real, default: 0.3, qt: 0, min: 0.02, max: 1, step: 0.01, group: Geometry, doc: "How much of the content is visible, from 0 to 1. It's the handle's length as a share of the bar: 0.3 means you see 30%. At 1 everything fits, and with the AsNeeded policy the bar hides." }
+  - { name: position, type: real, default: 0, qt: 0, min: 0, max: 1, step: 0.01, live: true, group: Geometry, doc: "Where the visible part starts, from 0 to `1 - size`. Drag the handle and watch it. On a Flickable it's `contentY / contentHeight`." }
+  - { name: minimumSize, type: real, default: 0, qt: 0, min: 0, max: 0.5, step: 0.01, group: Geometry, doc: "The shortest the handle may get, as a share of the bar. Long content makes a tiny handle that's hard to grab; set this to 0.1 and it stays grabbable. The readout shows `visualSize`, the length actually drawn." }
+  - { name: policy, type: enum, default: AsNeeded, qt: AsNeeded, prefix: "ScrollBar.", options: [AsNeeded, AlwaysOn, AlwaysOff], group: Visibility, doc: "When the bar shows. AsNeeded shows it while `active` (scrolling, hovered or pressed) and only if `size < 1`. AlwaysOn keeps it drawn. AlwaysOff hides it but scrolling still works." }
+  - { name: interactive, type: bool, default: true, qt: true, group: Input, doc: "Whether you can drag the handle or press the track. Off, the bar only shows the position, like a ScrollIndicator. Mobile styles turn it off by default." }
+  - { name: stepSize, type: real, default: 0, qt: 0, min: 0, max: 0.5, step: 0.01, group: Input, doc: "How far `increase()` and `decrease()` move, and the grid that `snapMode` snaps to. 0 means 0.1 for increase and decrease, and no snapping." }
+  - { name: snapMode, type: enum, default: NoSnap, qt: NoSnap, prefix: "ScrollBar.", options: [NoSnap, SnapAlways, SnapOnRelease], group: Input, doc: "Whether dragging lands on multiples of `stepSize`. SnapAlways jumps from step to step as you drag; SnapOnRelease glides and settles when you let go. Needs a stepSize above 0." }
+  - { name: hoverActive, type: bool, default: true, virtual: true, group: Visibility, doc: "Not a property: binds `active: hovered || pressed`, so a free-standing bar appears under the pointer. Attached bars get `active` from the Flickable instead." }
+  - { name: padding, type: int, default: 2, qt: 2, min: 0, max: 10, group: Look, doc: "Space between the track and the handle. 2 in the Basic style, which draws a 6-pixel handle inside a 10-pixel bar." }
+  - { name: enabled, type: bool, default: true, qt: true, group: Look, doc: "A disabled bar can't be dragged." }
+signals:
+  - { name: moved, doc: "The user moved the handle, by dragging or pressing the track. Not emitted when `position` changes from code or scrolling. Use it to scroll your content." }
+  - { name: positionChanged, doc: "`position` changed, for any reason." }
+  - { name: activeChanged, doc: "The bar became active or inactive. With AsNeeded, that's when it appears or fades." }
+  - { name: pressedChanged, doc: "The handle or track was pressed or released." }
+parts:
+  - { name: background, doc: "The track behind the handle. Basic and Material leave it empty; Fusion draws a groove." }
+  - { name: contentItem, doc: "The handle. Its length is `visualSize` and its place `visualPosition`, as shares of the bar." }
+body: |
+  id: bar
+  ?hoverActive=true: active: hovered || pressed
+  ?orientation=Vertical: anchors.top: parent.top
+  ?orientation=Vertical: anchors.right: parent.right
+  ?orientation=Vertical: anchors.bottom: parent.bottom
+  ?orientation=Horizontal: anchors.left: parent.left
+  ?orientation=Horizontal: anchors.right: parent.right
+  ?orientation=Horizontal: anchors.bottom: parent.bottom
+example: |
+  import QtQuick
+  import QtQuick.Controls
+
+  ApplicationWindow {
+      width: 640
+      height: 480
+      visible: true
+      title: "ScrollBar demo"
+
+      Rectangle {
+          id: frame
+          width: 300
+          height: 220
+          anchors.centerIn: parent
+          clip: true
+          border.color: "#bdbebf"
+
+          // Content sized so that the bar's `size` is the visible share of it.
+          Rectangle {
+              id: content
+              width: bar.orientation === Qt.Horizontal ? frame.width / bar.size : frame.width
+              height: bar.orientation === Qt.Vertical ? frame.height / bar.size : frame.height
+              x: bar.orientation === Qt.Horizontal ? -bar.position * width : 0
+              y: bar.orientation === Qt.Vertical ? -bar.position * height : 0
+              gradient: Gradient {
+                  orientation: bar.orientation === Qt.Vertical ? Gradient.Vertical : Gradient.Horizontal
+                  GradientStop { position: 0; color: "#41cd52" }
+                  GradientStop { position: 1; color: "#2b6cb0" }
+              }
+              Label { anchors.centerIn: parent; text: "Drag the bar"; color: "white"; font.pixelSize: 22 }
+          }
+
+          {{snippet}}
+      }
+  }
+related: [ScrollView, ListView, Flickable, ScrollIndicator, Slider]
+---
+
+## How it works
+
+A `ScrollBar` is a **view of two numbers**, both shares of the content from 0 to 1:
+
+- **`size`**: how much of the content is visible. It's the handle's length.
+- **`position`**: where the visible part starts. It's where the handle starts.
+
+```
+content  ████████████████████████████████████████
+visible          [██████████]
+                 ↑ position = 0.25   ↔ size = 0.3
+```
+
+So `position` runs from 0 to `1 - size`, never to 1: when you reach the end, the handle's far edge touches the end of the track. Drag the handle in the playground and watch `position` stop at `1 - size`.
+
+## Attached: the normal way
+
+Most of the time you never set `size` or `position` yourself. You **attach** a ScrollBar to a Flickable (a ListView, GridView, TextArea's Flickable, …) and it binds both for you:
+
+```qml
+ListView {
+    model: 100
+    delegate: ItemDelegate { text: "Item " + index }
+    ScrollBar.vertical: ScrollBar { }
+}
+```
+
+The attached ScrollBar is also **placed and sized** along the right (or bottom) edge, follows the Flickable's `contentY` both ways, and becomes **active** while the list moves. A `ScrollView` does all this for you, too.
+
+The playground shows the other case, a **free-standing** ScrollBar, which is useful for content that isn't a Flickable. There, `size` and `position` are yours to bind, and the content follows the bar:
+
+```qml
+Text {
+    y: -vbar.position * height
+}
+ScrollBar {
+    id: vbar
+    size: frame.height / content.height
+    active: hovered || pressed
+}
+```
+
+## When it shows
+
+With the default **AsNeeded** policy, the bar is drawn only while it's **active** and only if there's something to scroll (`size < 1`):
+
+| `policy` | Drawn when |
+|---|---|
+| `ScrollBar.AsNeeded` | `active && size < 1`. It fades out shortly after scrolling stops |
+| `ScrollBar.AlwaysOn` | Always, even if everything fits |
+| `ScrollBar.AlwaysOff` | Never. The content still scrolls with drag and wheel |
+
+Move the pointer away from the playground bar and it fades; set `size` to 1 and it stays hidden. Desktop apps often prefer **AlwaysOn**, so the user can see at a glance that there's more.
+
+## A handle you can grab
+
+With very long content, `size` gets tiny, and so does the handle. **minimumSize** puts a floor under it. The drawn handle is then `visualSize`, and its position is squeezed to fit:
+
+```
+visualSize     = max(size, minimumSize)
+visualPosition = position / (1 - size) × (1 - visualSize)
+```
+
+Set `size` to 0.03 and `minimumSize` to 0.1 in the playground. The readout shows the two pairs side by side. Use `visualPosition` and `visualSize`, not `position` and `size`, if you write your own `contentItem`.
+
+## Steps and snapping
+
+`increase()` and `decrease()` move the position by **stepSize** (0.1 when it's 0). Wire them to buttons, or to keys:
+
+```qml
+Keys.onUpPressed: vbar.decrease()
+Keys.onDownPressed: vbar.increase()
+```
+
+With a stepSize, **snapMode** makes dragging land on its multiples: try `stepSize: 0.1` with **SnapAlways**, then **SnapOnRelease**. Pressing the track (outside the handle) moves the handle there in one go.
+
+## Style differences
+
+| Style | Handle |
+|---|---|
+| Basic | A rounded grey bar, 6 px wide (2 px when not interactive), darker while pressed |
+| Material | A grey bar, 13 px wide (4 px when not interactive) |
+| Universal | A square grey bar on a track that appears while hovered |
+| Fusion | A raised desktop handle in a groove |
+
+In every style the AsNeeded bar fades out when it stops being active.
+
+## Common pitfalls
+
+- **The bar never shows:** with AsNeeded a free-standing bar needs `active`. Bind it to `hovered || pressed`, or use AlwaysOn.
+- **The bar is inside the content and scrolls away:** you put `ScrollBar { }` as a child of a Flickable. Use the attached `ScrollBar.vertical: ScrollBar { }`.
+- **Dragging does nothing:** `interactive` is false, which some mobile styles set by default.
+- **`position` never reaches 1:** it isn't meant to. The end is `1 - size`.

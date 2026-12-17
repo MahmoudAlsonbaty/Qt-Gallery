@@ -1,0 +1,158 @@
+---
+name: PageIndicator
+module: QtQuick.Controls
+category: indicators
+since: "6.0"
+inherits: Control
+summary: A row of dots that shows which page you're on, usually under a SwipeView.
+replica: PageIndicator
+props:
+  - { name: count, type: int, default: 5, qt: 0, min: 0, max: 12, group: Pages, doc: "How many dots. Bind it to the view: `count: view.count`. With 0 the indicator is empty and takes no space." }
+  - { name: currentIndex, type: int, default: 0, qt: 0, min: 0, max: 11, live: true, group: Pages, doc: "Which dot is highlighted. Bind it to the view: `currentIndex: view.currentIndex`. Swipe the pages in the playground and it follows." }
+  - { name: interactive, type: bool, default: false, qt: false, group: Pages, doc: "When true you can tap or click a dot to make it current. Off by default, because the dots are tiny touch targets; then the indicator only shows." }
+  - { name: spacing, type: int, default: 6, qt: 6, min: 0, max: 30, group: Layout, doc: "The gap between dots." }
+  - { name: padding, type: int, default: 6, qt: 6, min: 0, max: 30, group: Layout, doc: "Space around the row of dots. With `interactive` on, more padding makes the indicator easier to hit." }
+  - { name: dotSize, type: int, default: 8, min: 4, max: 24, virtual: true, group: Look, doc: "Not a property: it writes a `delegate`, a Rectangle of this size. The built-in delegate is 8 by 8." }
+  - { name: hideWhenSingle, type: bool, default: false, virtual: true, group: Look, doc: "Not a property: binds `visible: count > 1`. One dot tells the user nothing." }
+  - { name: enabled, type: bool, default: true, qt: true, group: Look, doc: "A disabled indicator is dimmed and ignores taps." }
+signals:
+  - { name: currentIndexChanged, doc: "The highlighted dot changed: the view moved, or the user tapped a dot when `interactive` is on." }
+  - { name: countChanged, doc: "The number of dots changed." }
+parts:
+  - { name: background, doc: "Empty in every built-in style." }
+  - { name: contentItem, doc: "A Row with a Repeater, which makes one delegate per page." }
+  - { name: delegate, doc: "One dot. It can read `index` and the `pressed` property that's set while that dot is held." }
+body: |
+  id: indicator
+  anchors.bottom: parent.bottom
+  anchors.horizontalCenter: parent.horizontalCenter
+  ?hideWhenSingle=true: visible: count > 1
+  ?dotSize!=8: delegate: Rectangle {
+  ?dotSize!=8:     required property int index
+  ?dotSize!=8:     implicitWidth: {{dotSize}}
+  ?dotSize!=8:     implicitHeight: {{dotSize}}
+  ?dotSize!=8:     radius: width / 2
+  ?dotSize!=8:     color: indicator.palette.dark
+  ?dotSize!=8:     opacity: index === indicator.currentIndex ? 0.95 : 0.45
+  ?dotSize!=8: }
+example: |
+  import QtQuick
+  import QtQuick.Controls
+
+  ApplicationWindow {
+      width: 640
+      height: 480
+      visible: true
+      title: "PageIndicator demo"
+
+      SwipeView {
+          id: view
+          anchors.fill: parent
+          currentIndex: indicator.currentIndex
+
+          Repeater {
+              model: indicator.count
+              Pane {
+                  required property int index
+                  Label { anchors.centerIn: parent; text: "Page " + (index + 1); font.pixelSize: 28 }
+              }
+          }
+      }
+
+      {{snippet}}
+  }
+related: [SwipeView, TabBar, ProgressBar, StackView]
+---
+
+## How it works
+
+A `PageIndicator` doesn't know about pages. It has a **`count`** and a **`currentIndex`** and draws one dot per page, with the current one darker. You connect it to a view with two bindings:
+
+```qml
+SwipeView {
+    id: view
+    anchors.fill: parent
+    Page1 {}
+    Page2 {}
+    Page3 {}
+}
+
+PageIndicator {
+    count: view.count
+    currentIndex: view.currentIndex
+    anchors.bottom: view.bottom
+    anchors.horizontalCenter: parent.horizontalCenter
+}
+```
+
+Drag the pages in the playground: `currentIndex` follows the view, and the dot moves.
+
+<div class="callout tip"><span>💡</span><p>Put the indicator <b>after</b> the SwipeView in the file, or give it a higher <code>z</code>. Items declared later are drawn on top, so otherwise the pages cover the dots.</p></div>
+
+## Interactive dots
+
+By default the dots only **show**. Set `interactive: true` and a tap on a dot makes it current, so the dots work as navigation too. Then the binding has to go **both ways**: the view follows the indicator, and the indicator follows the view.
+
+```qml
+SwipeView {
+    id: view
+    currentIndex: indicator.currentIndex
+}
+PageIndicator {
+    id: indicator
+    interactive: true
+    count: view.count
+    currentIndex: view.currentIndex
+}
+```
+
+This looks like a binding loop, but it isn't one: each side only changes when the user acts on it, and setting a value to what it already is does nothing.
+
+Dots are small targets. If you make them interactive, raise `padding` and `spacing` so a finger can hit them.
+
+## Changing the dots
+
+The `delegate` is a Component instantiated once per page. Inside it you can read **`index`** and **`pressed`**, and reach the indicator by its id:
+
+```qml
+PageIndicator {
+    id: indicator
+    delegate: Rectangle {
+        required property int index
+        implicitWidth: index === indicator.currentIndex ? 20 : 8
+        implicitHeight: 8
+        radius: 4
+        color: index === indicator.currentIndex ? "#41cd52" : "#888"
+        Behavior on implicitWidth { NumberAnimation { duration: 150 } }
+    }
+}
+```
+
+The current dot stretches into a pill, the style many apps use now. Change **dotSize** in the playground to see the generated delegate.
+
+## PageIndicator or TabBar?
+
+| | PageIndicator | TabBar |
+|---|---|---|
+| Shows | Where you are | Where you can go, with labels |
+| Navigation | Swiping; dots optional | Tapping a tab |
+| Good for | Onboarding, photos, a few similar pages | Sections with names |
+| Scales to | About 10 pages | As many as fit, then it scrolls |
+
+## Style differences
+
+| Style | Dots |
+|---|---|
+| Basic | 8-pixel circles, dark grey; the current one is less transparent |
+| Material | The same shape in the foreground colour |
+| Universal | Smaller circles in the foreground colour |
+| Fusion | The same as Basic: Fusion doesn't restyle PageIndicator |
+
+In every style a dot you're pressing (with `interactive` on) gets a little darker, between the current and the other dots.
+
+## Common pitfalls
+
+- **No dots:** `count` is still 0. Bind it to `view.count`.
+- **The dots are hidden behind the pages:** declare the indicator after the view, or raise its `z`.
+- **Tapping a dot does nothing:** `interactive` is false, which is the default.
+- **The view doesn't follow the tapped dot:** you only bound the indicator to the view. Also bind `view.currentIndex: indicator.currentIndex`.
