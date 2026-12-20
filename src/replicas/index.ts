@@ -32,6 +32,11 @@ import States from './States.svelte';
 import Transition from './Transition.svelte';
 import SequentialAnimation from './SequentialAnimation.svelte';
 import ParallelAnimation from './ParallelAnimation.svelte';
+import PropertyAnimation from './PropertyAnimation.svelte';
+import RotationAnimation from './RotationAnimation.svelte';
+import SmoothedAnimation from './SmoothedAnimation.svelte';
+import PauseAnimation from './PauseAnimation.svelte';
+import AnchorAnimation from './AnchorAnimation.svelte';
 
 // Map a component's `replica` field to its Svelte implementation.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -69,4 +74,9 @@ export const replicas: Record<string, Component<any>> = {
   Transition,
   SequentialAnimation,
   ParallelAnimation,
+  PropertyAnimation,
+  RotationAnimation,
+  SmoothedAnimation,
+  PauseAnimation,
+  AnchorAnimation,
 };

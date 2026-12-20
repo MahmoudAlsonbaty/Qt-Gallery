@@ -1,0 +1,120 @@
+---
+name: PropertyAnimation
+module: QtQuick
+category: animation
+since: "6.0"
+inherits: Animation
+summary: The general-purpose animation. It interpolates any property of any type, on one target or several at once. NumberAnimation and ColorAnimation are specialised versions of it.
+replica: PropertyAnimation
+props:
+  - { name: targets, type: enum, default: "[box1, box2]", options: ["[box1]", "[box1, box2]", "[box1, box2, box3]"], always: true, group: Target, doc: "Every item in the list is animated. Use `target` for just one." }
+  - { name: properties, type: enum, default: '"width,height"', options: ['"width"', '"height"', '"width,height"', '"radius"', '"width,radius"'], always: true, group: Target, doc: "A comma-separated list in one string. Every property on every target gets the same from, to and curve." }
+  - { name: from, type: real, default: 48, min: 0, max: 160, step: 1, always: true, group: Target, doc: "Start value for every pair. Leave it out in your own code to start from each property's current value." }
+  - { name: to, type: real, default: 120, min: 0, max: 160, step: 1, always: true, group: Target, doc: "End value for every pair." }
+  - { name: duration, type: int, default: 800, qt: 250, min: 0, max: 4000, step: 10, group: Timing, doc: "Milliseconds for one run. Qt's default is a quick 250 ms." }
+  - { name: loops, type: enum, default: "1", qt: "1", options: ["1", "2", "3", "Animation.Infinite"], group: Timing, doc: "How many times to run. Each loop starts again from `from`." }
+  - { name: alwaysRunToEnd, type: bool, default: false, qt: false, group: Timing, doc: "When true, stop() lets the current loop finish instead of freezing mid-way. Press Stop while it runs to see it." }
+  - { name: running, type: bool, default: false, qt: false, live: true, group: Timing, doc: "Start or stop it from a binding, e.g. running: mouseArea.containsMouse." }
+  - { name: easing.type, type: enum, default: OutCubic, qt: Linear, prefix: "Easing.", options: [Linear, InQuad, OutQuad, InOutQuad, OutInQuad, InCubic, OutCubic, InOutCubic, OutInCubic, InQuart, OutQuart, InOutQuart, OutInQuart, InQuint, OutQuint, InOutQuint, OutInQuint, InSine, OutSine, InOutSine, OutInSine, InExpo, OutExpo, InOutExpo, OutInExpo, InCirc, OutCirc, InOutCirc, OutInCirc, InElastic, OutElastic, InOutElastic, OutInElastic, InBack, OutBack, InOutBack, OutInBack, InBounce, OutBounce, InOutBounce, OutInBounce], group: Easing, doc: "The shape of the motion: how progress through time maps to progress of the value. Watch the curve." }
+  - { name: easing.amplitude, type: real, default: 1, qt: 1, min: 0, max: 4, step: 0.05, group: Easing, doc: "Elastic and Bounce only: how big the wobble or the bounces are." }
+  - { name: easing.period, type: real, default: 0.3, qt: 0.3, min: 0.05, max: 2, step: 0.05, group: Easing, doc: "Elastic only: the length of one wobble. Smaller is springier." }
+  - { name: easing.overshoot, type: real, default: 1.70158, qt: 1.70158, min: 0, max: 6, step: 0.05, group: Easing, doc: "Back only: how far it overshoots before settling (or winds up before going)." }
+signals:
+  - { name: started, doc: "The animation began running." }
+  - { name: stopped, doc: "It stopped, either because it finished or because you stopped it." }
+  - { name: finished, doc: "It reached the end on its own." }
+  - { name: pausedChanged, doc: "pause() or resume() was called." }
+head: |
+  id: anim
+example: |
+  import QtQuick
+  import QtQuick.Controls
+
+  ApplicationWindow {
+      width: 640
+      height: 360
+      visible: true
+      title: "PropertyAnimation demo"
+
+      component Card: Rectangle {
+          width: 48; height: 48; radius: 8
+          anchors.bottom: parent.verticalCenter
+          anchors.bottomMargin: -60
+          color: "#41cd52"
+      }
+      Card { id: box1; x: 60 }
+      Card { id: box2; x: 260 }
+      Card { id: box3; x: 460 }
+
+      {{snippet}}
+
+      Button {
+          anchors.bottom: parent.bottom
+          anchors.horizontalCenter: parent.horizontalCenter
+          anchors.margins: 20
+          text: "Play"
+          onClicked: anim.restart()
+      }
+  }
+related: [NumberAnimation, ColorAnimation, RotationAnimation, Behavior, Transition]
+docs: https://doc.qt.io/qt-6/qml-qtquick-propertyanimation.html
+---
+
+import AccordionRecipe from '../../recipes/anim/AccordionRecipe.svelte';
+import FlashRowsRecipe from '../../recipes/anim/FlashRowsRecipe.svelte';
+
+## How it works
+
+PropertyAnimation is the parent of NumberAnimation, ColorAnimation, RotationAnimation and Vector3dAnimation. It does the same three steps (time → progress → eased progress → value), but it doesn't know in advance what *type* the property is. When it starts it looks at each property and interpolates in the way that type needs:
+
+| Property type | How it's interpolated | Example |
+|---|---|---|
+| `real`, `int` | a straight line from `from` to `to` | `width`, `x`, `radius`, `opacity` |
+| `color` | each of red, green, blue and alpha separately | `color`, `border.color` |
+| `point`, `size`, `rect` | each part separately | a `property point p` |
+| `vector2d`/`3d`/`4d`, `quaternion` | each component (or slerp, for quaternion) | 3D positions |
+| `bool`, `string`, `url`, … | can't be interpolated, so it switches at the end | `visible`, `text` |
+
+So a PropertyAnimation on `color` works just like a ColorAnimation. The specialised types only exist to give you a narrower `from`/`to` type and, for RotationAnimation, a `direction`.
+
+<div class="callout tip"><span>💡</span><p>Try this: set <code>targets</code> to all three boxes and <code>properties</code> to <code>"width,radius"</code>. One animation now drives six values. The radius goes up to 120 too, which is why the cards turn into pills: a single PropertyAnimation can't give each property its own <code>to</code>. When you need different ends, use one animation per property inside a <code>ParallelAnimation</code>.</p></div>
+
+## target, targets, property, properties
+
+They multiply. Every listed property on every listed target is animated:
+
+```qml
+PropertyAnimation { target: box;            property: "width" }          // 1 value
+PropertyAnimation { target: box;            properties: "width,height" } // 2 values
+PropertyAnimation { targets: [box1, box2];  properties: "width,height" } // 4 values
+```
+
+You can mix the singular and plural forms, but it's clearer not to. In a Transition or a Behavior you usually leave the targets out, because they already know what changed. In a Transition, `properties` then acts as a **filter**: "animate these properties of whatever changed".
+
+## When to use PropertyAnimation instead of NumberAnimation
+
+- **The property isn't a number:** a `point`, `size`, `rect` or `vector3d` property (`NumberAnimation` would reject it).
+- **One animation over mixed types:** in a Transition, `PropertyAnimation { properties: "width,color" }` handles both.
+- **Any other time** pick the specific type. `NumberAnimation { from: 0 }` is checked when the file loads, while a PropertyAnimation only finds out at run time that a value makes no sense.
+
+## Real-world examples
+
+### An accordion that opens smoothly
+
+Animate `height` between 0 and the content's implicit height. The chevron turns with a RotationAnimation at the same time:
+
+<AccordionRecipe client:visible />
+
+### Highlight what just changed
+
+One animation, several targets: after saving, the two fields that changed flash yellow and fade back:
+
+<FlashRowsRecipe client:visible />
+
+## Common pitfalls
+
+- **Nothing moves:** check the spelling of `properties`. It's a string, `"width,height"`, and a misspelled name is silently ignored.
+- **`targets: box1, box2`:** a list needs brackets: `targets: [box1, box2]`.
+- **The text or `visible` doesn't animate:** they can't be interpolated, so they switch at the end. To change them at a chosen moment, use PropertyAction inside a SequentialAnimation.
+- **Two properties need different end values:** one PropertyAnimation can't do it; use two animations in a ParallelAnimation.
+- **It overrides a binding:** like every animation, it writes the property and so breaks a binding on it.

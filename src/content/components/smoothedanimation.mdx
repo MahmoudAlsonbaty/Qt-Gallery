@@ -1,0 +1,110 @@
+---
+name: SmoothedAnimation
+module: QtQuick
+category: animation
+since: "6.0"
+inherits: NumberAnimation
+summary: Follows a moving target at a chosen speed, easing in and out and keeping its speed when the target changes. It's what ListView's highlight uses to slide to the current item.
+replica: SmoothedAnimation
+props:
+  - { name: velocity, type: real, default: 200, qt: 200, min: 0, max: 2000, step: 10, always: true, group: Speed, doc: "Average speed in units per second. 200 px/s means 400 px takes 2 s. The peak speed is about twice this." }
+  - { name: duration, type: int, default: -1, qt: -1, min: -1, max: 3000, step: 10, group: Speed, doc: "A time limit in ms. With both set, the faster one wins. -1 means no limit: the speed decides." }
+  - { name: maximumEasingTime, type: int, default: -1, qt: -1, min: -1, max: 2000, step: 10, group: Speed, doc: "The most time spent speeding up and the most spent slowing down. -1: half the trip each. 0: no easing, constant speed." }
+  - { name: reversingMode, type: enum, default: Eased, qt: Eased, prefix: "SmoothedAnimation.", options: [Eased, Immediate, Sync], group: Speed, doc: "What happens when the target jumps behind it: slow down and turn (Eased), turn at once from zero speed (Immediate), or snap there (Sync)." }
+  - { name: follow, type: bool, default: false, virtual: true, group: Page, doc: "Not QML: move the target with the pointer instead of clicking." }
+signals: []
+example: |
+  import QtQuick
+  import QtQuick.Controls
+
+  ApplicationWindow {
+      width: 640
+      height: 400
+      visible: true
+      title: "SmoothedAnimation demo"
+
+      MouseArea {
+          id: area
+          anchors.fill: parent
+          hoverEnabled: true          // follow the mouse without pressing
+      }
+
+      Rectangle {                      // where the pointer is
+          id: target
+          x: area.mouseX - 15; y: area.mouseY - 15
+          width: 30; height: 30; radius: 15
+          color: "transparent"; border.color: "#888"
+      }
+
+      Rectangle {                      // follows the target smoothly
+          x: target.x + 4; y: target.y + 4
+          width: 22; height: 22; radius: 11
+          color: "#41cd52"
+
+          Behavior on x {
+              {{snippet}}
+          }
+          Behavior on y {              // the same settings for y
+              SmoothedAnimation { velocity: {{velocity}}; duration: {{duration}}; maximumEasingTime: {{maximumEasingTime}}; reversingMode: {{reversingMode}} }
+          }
+      }
+  }
+related: [SpringAnimation, Behavior, NumberAnimation, ListView]
+docs: https://doc.qt.io/qt-6/qml-qtquick-smoothedanimation.html
+---
+
+import MenuHighlightRecipe from '../../recipes/anim/MenuHighlightRecipe.svelte';
+import GaugeRecipe from '../../recipes/anim/GaugeRecipe.svelte';
+
+## How it works
+
+A NumberAnimation is given a time: "get there in 300 ms", however far that is. A SmoothedAnimation is given a **speed**: "go at 200 px/s", so a short trip is quick and a long one takes longer. Each time the target moves it plans a new speed profile, starting from the speed it has now:
+
+1. **Speed up** from the current speed.
+2. **Cruise** (only when `maximumEasingTime` is set).
+3. **Slow down** so it arrives at exactly zero speed.
+
+The trace under the scene shows that profile. With the defaults it's a triangle, so the peak is about **2 × velocity**: `velocity` is the *average* speed over the trip, not the top speed.
+
+<div class="callout tip"><span>💡</span><p>Try this: press <b>Send it across</b> and look at the speed trace: a triangle that peaks at the 2× line. Set <code>maximumEasingTime</code> to <code>200</code> and do it again: now it's a trapezoid that cruises at just above <code>velocity</code>. Then press <b>Change its mind</b> with each <code>reversingMode</code>.</p></div>
+
+## SmoothedAnimation, SpringAnimation or NumberAnimation?
+
+All three can sit in a Behavior and follow a changing value:
+
+| | NumberAnimation | SmoothedAnimation | SpringAnimation |
+|---|---|---|---|
+| You choose | the time | the speed | stiffness and damping |
+| Target moves mid-way | restarts from zero speed | keeps its speed | keeps its speed |
+| Overshoots | only with Back/Elastic curves | never | yes, unless `damping` is high |
+| Typical use | one-off moves | highlights, followers, gauges | playful, physical UI |
+
+## The parameters
+
+- **`velocity`** and **`duration`** set how long the trip takes. With both, the **shorter** trip wins, so `duration` works as a cap: "200 px/s, but never more than 400 ms".
+- **`maximumEasingTime`** limits the speeding up and the slowing down. `-1` (the default) uses half the trip for each. A value like `150` means short ease-in and ease-out with a steady cruise in between. `0` turns easing off entirely: constant speed.
+- **`reversingMode`** only matters when the target jumps *behind* the moving item:
+  - `Eased`: it slows down, stops, and comes back. Smooth, but it overshoots its turning point.
+  - `Immediate`: it turns at once and accelerates from zero. Feels snappier, but there's a visible jerk.
+  - `Sync`: it jumps straight to the new target.
+
+## Real-world examples
+
+### A menu highlight that slides to the item under the pointer
+
+This is exactly what `ListView.highlightMoveVelocity` does inside ListView. Hover the items:
+
+<MenuHighlightRecipe client:visible />
+
+### A gauge that smooths a noisy sensor
+
+The reading jumps every 300 ms; the needle follows it at a steady speed, so the gauge is readable:
+
+<GaugeRecipe client:visible />
+
+## Common pitfalls
+
+- **Diagonal moves are faster than straight ones:** `x` and `y` have separate animations, each at `velocity`, so a diagonal goes at up to √2 × the speed. It's rarely noticeable, but don't use it to time things.
+- **Long trips take forever:** a speed means distance decides the time. Add `duration` as a cap.
+- **It looks like it's lagging:** the peak is 2× `velocity`, but the average is just `velocity`. Raise `velocity` (try 800–1500 for UI highlights) rather than adding a duration.
+- **`velocity: 0`:** turns the animation off unless `duration` is set.

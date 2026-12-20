@@ -60,7 +60,7 @@ export const categories: Category[] = [
   {
     id: 'animation', title: 'Animation', blurb: 'Make things move: animations, states and transitions.',
     icon: 'M3 17c4 0 5-10 9-10s5 10 9 10',
-    items: it('NumberAnimation', 'ColorAnimation', 'SpringAnimation', 'Behavior', 'States', 'Transition', 'SequentialAnimation', 'ParallelAnimation'),
+    items: it('NumberAnimation', 'PropertyAnimation', 'ColorAnimation', 'RotationAnimation', 'SpringAnimation', 'SmoothedAnimation', 'Behavior', 'States', 'Transition', 'AnchorAnimation', 'SequentialAnimation', 'ParallelAnimation', 'PauseAnimation'),
   },
   {
     id: 'graphics', title: 'Graphics & Effects', blurb: 'Vector shapes, canvas painting and shader effects.',

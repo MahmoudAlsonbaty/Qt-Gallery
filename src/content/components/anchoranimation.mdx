@@ -1,0 +1,122 @@
+---
+name: AnchorAnimation
+module: QtQuick
+category: animation
+since: "6.0"
+inherits: Animation
+summary: Animates anchor changes. Inside a Transition, it moves an item smoothly from its old anchors to the new ones that an AnchorChanges sets.
+replica: AnchorAnimation
+props:
+  - { name: duration, type: int, default: 500, qt: 250, min: 0, max: 2000, step: 10, always: true, group: Timing, doc: "Milliseconds to move from the old anchors to the new ones." }
+  - { name: easing.type, type: enum, default: OutCubic, qt: Linear, prefix: "Easing.", options: [Linear, InQuad, OutQuad, InOutQuad, OutInQuad, InCubic, OutCubic, InOutCubic, OutInCubic, InQuart, OutQuart, InOutQuart, OutInQuart, InQuint, OutQuint, InOutQuint, OutInQuint, InSine, OutSine, InOutSine, OutInSine, InExpo, OutExpo, InOutExpo, OutInExpo, InCirc, OutCirc, InOutCirc, OutInCirc, InElastic, OutElastic, InOutElastic, OutInElastic, InBack, OutBack, InOutBack, OutInBack, InBounce, OutBounce, InOutBounce, OutInBounce], group: Easing, doc: "The shape of the motion: how progress through time maps to progress of the value. Watch the curve." }
+  - { name: easing.amplitude, type: real, default: 1, qt: 1, min: 0, max: 4, step: 0.05, group: Easing, doc: "Elastic and Bounce only: how big the wobble or the bounces are." }
+  - { name: easing.period, type: real, default: 0.3, qt: 0.3, min: 0.05, max: 2, step: 0.05, group: Easing, doc: "Elastic only: the length of one wobble. Smaller is springier." }
+  - { name: easing.overshoot, type: real, default: 1.70158, qt: 1.70158, min: 0, max: 6, step: 0.05, group: Easing, doc: "Back only: how far it overshoots before settling (or winds up before going)." }
+signals: []
+example: |
+  import QtQuick
+  import QtQuick.Controls
+
+  ApplicationWindow {
+      width: 640
+      height: 400
+      visible: true
+      title: "AnchorAnimation demo"
+
+      Rectangle {
+          id: player
+          width: 160; height: 90; radius: 10
+          color: "#1b2233"
+          anchors.margins: 12
+          state: "bottomRight"
+
+          Label { anchors.centerIn: parent; text: "▶"; color: "white"; font.pixelSize: 22 }
+
+          states: [
+              State { name: "topLeft"; AnchorChanges { target: player; anchors.top: parent.top; anchors.left: parent.left } },
+              State { name: "topRight"; AnchorChanges { target: player; anchors.top: parent.top; anchors.right: parent.right } },
+              State { name: "bottomLeft"; AnchorChanges { target: player; anchors.bottom: parent.bottom; anchors.left: parent.left } },
+              State { name: "bottomRight"; AnchorChanges { target: player; anchors.bottom: parent.bottom; anchors.right: parent.right } }
+          ]
+
+          transitions: Transition {
+              {{snippet}}
+          }
+      }
+
+      Row {
+          anchors.centerIn: parent
+          spacing: 6
+          Repeater {
+              model: ["topLeft", "topRight", "bottomLeft", "bottomRight"]
+              Button { text: modelData; onClicked: player.state = modelData }
+          }
+      }
+  }
+related: [Transition, States, NumberAnimation, ParentAnimation]
+docs: https://doc.qt.io/qt-6/qml-qtquick-anchoranimation.html
+---
+
+import HeroSearchRecipe from '../../recipes/anim/HeroSearchRecipe.svelte';
+
+## How it works
+
+Anchors don't have an `x` you can animate: they're rules ("my right edge sits on my parent's right edge"), and Qt works out the position from them. So when a state swaps one set of anchors for another with **AnchorChanges**, a NumberAnimation on `x` doesn't help. The anchors would just put it back.
+
+AnchorAnimation solves that. When the transition starts it:
+
+1. Notes where the item **is** now.
+2. Applies the new anchors and works out where the item **will be**.
+3. Animates `x`, `y`, `width` and `height` between the two, then hands control back to the anchors.
+
+If you change state again half way, the new transition starts from wherever the item is at that moment, so you can click corners quickly and it never jumps.
+
+<div class="callout tip"><span>💡</span><p>Try this: set <code>easing.type</code> to <code>OutBack</code> and click opposite corners in quick succession. Each click starts a new transition from wherever the player is right now. Then set slow-mo to 0.25× to watch it closely.</p></div>
+
+## The pattern, step by step
+
+```qml
+Rectangle {
+    id: panel
+    states: State {
+        name: "docked"
+        AnchorChanges {                         // 1. the new anchors
+            target: panel
+            anchors.right: parent.right
+            anchors.left: undefined             //    release anchors you no longer want
+        }
+        PropertyChanges { panel.opacity: 0.9 }  //    other changes can go with it
+    }
+    transitions: Transition {
+        AnchorAnimation { duration: 300; easing.type: Easing.OutCubic }   // 2. animate the anchors
+        NumberAnimation { property: "opacity"; duration: 300 }            // 3. and the rest
+    }
+}
+```
+
+Unlike most animations, you nearly always leave the **targets** out: an AnchorAnimation with no `targets` animates every AnchorChanges in the state change. Set `targets: [panel]` only when several items change anchors and just some should glide.
+
+## AnchorChanges or PropertyChanges on x?
+
+| | AnchorChanges + AnchorAnimation | PropertyChanges on x / y + NumberAnimation |
+|---|---|---|
+| The window is resized after the change | stays docked to the edge | stays at the old pixel position |
+| Animates size changes (both anchors on one axis) | yes | you'd animate width too |
+| Can be used without states | no, only in a Transition | yes |
+
+Use anchors whenever the position means "against that edge", like a docked player, a toolbar or a side panel.
+
+## Real-world example
+
+### A search box that moves from the centre to the top
+
+When the field gets focus, the state changes, the anchors move from `verticalCenter` to `top`, and the AnchorAnimation glides it up:
+
+<HeroSearchRecipe client:visible />
+
+## Common pitfalls
+
+- **It jumps instead of animating:** the AnchorAnimation must be in the Transition, not in the State. Also check that the transition's `from` and `to` match the states.
+- **It stretches instead of moving:** the new state added `anchors.right` but the old `anchors.left` is still set, so both edges are anchored. Set `anchors.left: undefined` in the AnchorChanges.
+- **Margins in AnchorChanges:** you can't set them there; margins belong to the item. Set `anchors.margins` on the item, or change them with a PropertyChanges (and animate that with a NumberAnimation).
+- **It doesn't work outside a Transition:** AnchorAnimation only knows what to do with an AnchorChanges. For a standalone move, animate `x` and `y` instead.

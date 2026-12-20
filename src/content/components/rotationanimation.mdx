@@ -1,0 +1,124 @@
+---
+name: RotationAnimation
+module: QtQuick
+category: animation
+since: "6.0"
+inherits: PropertyAnimation
+summary: Animates an angle, and lets you choose which way round it turns, so a needle going from 350° to 10° takes the short 20° route instead of spinning back 340°.
+replica: RotationAnimation
+props:
+  - { name: from, type: real, default: 350, min: -720, max: 720, step: 1, always: true, group: Angles, doc: "Start angle in degrees. 0 points up; positive turns clockwise." }
+  - { name: to, type: real, default: 10, min: -720, max: 720, step: 1, always: true, group: Angles, doc: "End angle in degrees." }
+  - { name: direction, type: enum, default: Numerical, qt: Numerical, prefix: "RotationAnimation.", options: [Numerical, Clockwise, Counterclockwise, Shortest], group: Angles, doc: "Which way round to go. Numerical just goes from the number `from` to the number `to`." }
+  - { name: duration, type: int, default: 800, qt: 250, min: 0, max: 4000, step: 10, group: Timing, doc: "Milliseconds for one run. Qt's default is a quick 250 ms." }
+  - { name: loops, type: enum, default: "1", qt: "1", options: ["1", "2", "3", "Animation.Infinite"], group: Timing, doc: "How many times to run. Each loop starts again from `from`." }
+  - { name: alwaysRunToEnd, type: bool, default: false, qt: false, group: Timing, doc: "When true, stop() lets the current loop finish instead of freezing mid-way. Press Stop while it runs to see it." }
+  - { name: running, type: bool, default: false, qt: false, live: true, group: Timing, doc: "Start or stop it from a binding, e.g. running: mouseArea.containsMouse." }
+  - { name: easing.type, type: enum, default: OutCubic, qt: Linear, prefix: "Easing.", options: [Linear, InQuad, OutQuad, InOutQuad, OutInQuad, InCubic, OutCubic, InOutCubic, OutInCubic, InQuart, OutQuart, InOutQuart, OutInQuart, InQuint, OutQuint, InOutQuint, OutInQuint, InSine, OutSine, InOutSine, OutInSine, InExpo, OutExpo, InOutExpo, OutInExpo, InCirc, OutCirc, InOutCirc, OutInCirc, InElastic, OutElastic, InOutElastic, OutInElastic, InBack, OutBack, InOutBack, OutInBack, InBounce, OutBounce, InOutBounce, OutInBounce], group: Easing, doc: "The shape of the motion: how progress through time maps to progress of the value. Watch the curve." }
+  - { name: easing.amplitude, type: real, default: 1, qt: 1, min: 0, max: 4, step: 0.05, group: Easing, doc: "Elastic and Bounce only: how big the wobble or the bounces are." }
+  - { name: easing.period, type: real, default: 0.3, qt: 0.3, min: 0.05, max: 2, step: 0.05, group: Easing, doc: "Elastic only: the length of one wobble. Smaller is springier." }
+  - { name: easing.overshoot, type: real, default: 1.70158, qt: 1.70158, min: 0, max: 6, step: 0.05, group: Easing, doc: "Back only: how far it overshoots before settling (or winds up before going)." }
+signals:
+  - { name: started, doc: "The animation began running." }
+  - { name: stopped, doc: "It stopped, either because it finished or because you stopped it." }
+  - { name: finished, doc: "It reached the end on its own." }
+  - { name: pausedChanged, doc: "pause() or resume() was called." }
+head: |
+  id: anim
+  target: needle
+example: |
+  import QtQuick
+  import QtQuick.Controls
+
+  ApplicationWindow {
+      width: 640
+      height: 400
+      visible: true
+      title: "RotationAnimation demo"
+
+      Rectangle {
+          id: dial
+          width: 220; height: 220; radius: 110
+          anchors.centerIn: parent
+          anchors.verticalCenterOffset: -20
+          color: "transparent"
+          border.color: "#888"; border.width: 2
+
+          Rectangle {
+              id: needle
+              width: 8; height: 90; radius: 4
+              color: "#41cd52"
+              x: (dial.width - width) / 2
+              y: dial.height / 2 - height
+              transformOrigin: Item.Bottom    // turn around the dial's centre
+          }
+      }
+
+      {{snippet}}
+
+      Button {
+          anchors.bottom: parent.bottom
+          anchors.horizontalCenter: parent.horizontalCenter
+          anchors.margins: 20
+          text: "Play"
+          onClicked: anim.restart()
+      }
+  }
+related: [NumberAnimation, PropertyAnimation, SpringAnimation, Behavior]
+docs: https://doc.qt.io/qt-6/qml-qtquick-rotationanimation.html
+---
+
+import CompassRecipe from '../../recipes/anim/CompassRecipe.svelte';
+import RefreshRecipe from '../../recipes/anim/RefreshRecipe.svelte';
+
+## How it works
+
+Angles wrap around: 350° and −10° point the same way, and so do 10° and 370°. A NumberAnimation doesn't know that. It sees two numbers and moves from one to the other, so 350 → 10 goes **backwards** through 340 degrees. RotationAnimation adds `direction` and picks the route for you:
+
+| direction | from 350 to 10 | from 10 to 350 | Use it for |
+|---|---|---|---|
+| `Numerical` (default) | −340° (the long way back) | +340° | spinners from 0 to 360 |
+| `Clockwise` | +20° | +340° | clock hands, "next" |
+| `Counterclockwise` | −340° | −20° | "undo", rewinding |
+| `Shortest` | +20° | −20° | needles, compasses, arrows pointing at something |
+
+The yellow arrow on the dial is the route it will take. The end value is always `from` + the route, so with `Shortest` from 350 to 10 the property ends at **370**, not 10. It points the same way and the next turn starts from there.
+
+<div class="callout tip"><span>💡</span><p>Try this: press Start with <code>Numerical</code> and watch the needle swing all the way back. Switch to <code>Shortest</code> and press Start again. Then set <code>to</code> to <code>720</code>: with <code>Numerical</code> the route becomes a spiral of a full turn and a bit, which is how you make something spin twice.</p></div>
+
+## RotationAnimation in a Behavior
+
+The most common use: a value that changes from outside (a heading, a wind direction, an index), with the item turning the short way every time:
+
+```qml
+Image {
+    source: "arrow.svg"
+    rotation: sensor.heading            // jumps 359 → 2 when you cross north
+    Behavior on rotation {
+        RotationAnimation { direction: RotationAnimation.Shortest; duration: 300 }
+    }
+}
+```
+
+Without `Shortest`, crossing north makes the arrow spin nearly a full circle the wrong way.
+
+## Real-world examples
+
+### A compass that never spins the wrong way
+
+The heading goes from 350° to 15° and the needle turns 25° through north:
+
+<CompassRecipe client:visible />
+
+### A refresh button that spins while loading
+
+An infinite, Linear spin from 0 to 360. `Numerical` is right here: going 0 → 360 is a whole turn, and the loop restarts from the same picture:
+
+<RefreshRecipe client:visible />
+
+## Common pitfalls
+
+- **It spins the long way:** `direction` defaults to `Numerical`. Use `Shortest` for anything that points at something.
+- **The angle keeps growing (370, 730, …):** that's how `Shortest` and `Clockwise` work: they add to the current angle. It's harmless, since only the direction on screen matters, but don't show the raw value to users without `% 360`.
+- **It turns around the corner:** an Item turns around its `transformOrigin`, which is the centre by default. For a needle, set `transformOrigin: Item.Bottom` or use a `Rotation` transform with an origin.
+- **`property` is missing:** RotationAnimation animates `rotation` by default. Set `property` only when you animate another angle, like a `Rotation` transform's `angle`.
