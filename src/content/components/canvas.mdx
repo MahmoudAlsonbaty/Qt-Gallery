@@ -1,0 +1,103 @@
+---
+name: Canvas
+module: QtQuick
+category: graphics
+since: "6.0"
+inherits: Item
+summary: An item you paint with JavaScript, using an HTML5-style 2D context. Good for charts, gauges, drawing pads and anything procedural.
+replica: "graphics:canvas"
+props:
+  - { name: value, type: real, default: 72, min: 0, max: 100, step: 1, virtual: true, group: Example, doc: "A custom property the paint code reads." }
+  - { name: accent, type: color, default: "#41cd52", virtual: true, group: Example, doc: "A custom color property. Context2D accepts QML colors for strokeStyle and fillStyle." }
+  - { name: lineWidth, type: real, default: 18, min: 2, max: 40, step: 1, virtual: true, group: Example, doc: "Passed to ctx.lineWidth." }
+  - { name: smooth, type: bool, default: true, virtual: true, group: Example, doc: "Curves through the points with bezierCurveTo() instead of lineTo()." }
+  - { name: fillArea, type: bool, default: true, virtual: true, group: Example, doc: "Fill under the line with a gradient." }
+  - { name: penColor, type: color, default: "#1d2a3a", virtual: true, group: Example }
+  - { name: penWidth, type: real, default: 4, min: 1, max: 20, step: 0.5, virtual: true, group: Example }
+  - { name: holeRatio, type: real, default: 0.58, min: 0, max: 0.85, step: 0.01, virtual: true, group: Example, doc: "Inner radius as a fraction of the outer one. 0 gives a pie chart." }
+  - { name: showSeconds, type: bool, default: true, virtual: true, group: Example }
+  - { name: sweep, type: bool, default: false, virtual: true, group: Example, doc: "Repaint 20 times a second for a gliding second hand." }
+  - { name: repaintOnChange, type: bool, default: true, virtual: true, group: Repainting, doc: "Not a property: whether the code has on…Changed: requestPaint() handlers. Turn it off to see that a Canvas does not repaint on its own." }
+  - { name: renderStrategy, type: enum, default: Immediate, qt: Immediate, prefix: "Canvas.", options: [Immediate, Threaded, Cooperative], group: Canvas, doc: "Where paint commands run. Immediate: on the GUI thread, during onPaint." }
+  - { name: renderTarget, type: enum, default: Image, qt: Image, prefix: "Canvas.", options: [Image, FramebufferObject], group: Canvas, doc: "Image paints in software into a QImage. FramebufferObject uses OpenGL, and only works with the OpenGL backend." }
+signals:
+  - { name: paint, args: "rect region", doc: "Emitted when the item needs painting. Draw in onPaint." }
+  - { name: painted, doc: "Emitted after a paint has been drawn and sent to the scene graph." }
+  - { name: available, doc: "The context is ready. Before this, getContext() may return null." }
+related: [Shape, Gradient, ShaderEffect, Image]
+docs: https://doc.qt.io/qt-6/qml-qtquick-canvas.html
+---
+
+## How it works
+
+A Canvas is an Item with a 2D drawing context, almost the same as the HTML5 `<canvas>` API. You draw in **`onPaint`**:
+
+```qml
+Canvas {
+    id: canvas
+    width: 200; height: 200
+    property color accent: "tomato"
+    onAccentChanged: requestPaint()
+
+    onPaint: {
+        const ctx = getContext("2d")
+        ctx.reset()                       // clear and reset state
+        ctx.fillStyle = accent
+        ctx.beginPath()
+        ctx.arc(width / 2, height / 2, 80, 0, Math.PI * 2)
+        ctx.fill()
+    }
+}
+```
+
+The preview above runs the same `onPaint` code you see in `main.qml`, in your browser's canvas. If you know canvas drawing from the web, you already know most of this: `beginPath`, `moveTo`, `lineTo`, `arc`, `bezierCurveTo`, `fill`, `stroke`, `fillText`, `createLinearGradient`, `save`/`restore`, `translate`/`rotate`.
+
+## It only repaints when you ask
+
+This is the one rule that matters most. A Canvas paints once when it first appears, then **only when you call `requestPaint()`**. Changing a property your paint code reads does nothing by itself.
+
+So the usual pattern is one handler per property:
+
+```qml
+onValueChanged: requestPaint()
+onAccentChanged: requestPaint()
+```
+
+In the **Speedometer** example, turn off `repaintOnChange` and drag `value`: the needle freezes. Press **requestPaint()** and it jumps to the new value. `requestPaint()` is cheap to call often, because it only schedules a paint: several calls in one frame give a single `onPaint`. Watch the two counters in the Inspector.
+
+<div class="callout warn"><span>⚠</span><p>Arrays and objects in a <code>property var</code> don't notify when you change them in place. <code>samples.push(x)</code> fires no <code>onSamplesChanged</code>. Either assign a new array (<code>samples = [...samples, x]</code>) or call <code>requestPaint()</code> yourself, as the Signature pad does.</p></div>
+
+## Real-world uses
+
+- **Gauges and meters**: arcs, ticks and labels that would take many items to build.
+- **Small charts**: sparklines, donuts and bar charts without the Charts module.
+- **Drawing and annotation**: signature pads, whiteboards, markup on photos. Combine with a `MouseArea` or a `PointHandler`, and use `canvas.save("file.png")` or `toDataURL()` to export.
+- **Procedural art**: clocks, patterns, simple games. A `Timer` or `FrameAnimation` calls `requestPaint()` each tick.
+
+## Interaction
+
+A Canvas has no input of its own. Put a `MouseArea` (or `TapHandler`, `PointHandler`) inside it and keep the state in properties: the list of strokes, which slice is hovered. Then request a paint. The **Donut chart** shows the full loop: pointer position → angle with `Math.atan2` → slice index → `hovered` → `requestPaint()`.
+
+## Performance
+
+A Canvas is drawn by the CPU into an image, which is then uploaded to the GPU. That's fine for a gauge that changes a few times a second, and for a chart. It gets slow for:
+
+- **Large canvases repainted every frame.** The whole image is redrawn and uploaded each time. For animation, prefer moving items, or `Shape`, which is drawn on the GPU.
+- **Many thousands of paths per paint.** Cache what doesn't change, e.g. draw the static background into a second Canvas below.
+
+`renderStrategy: Canvas.Threaded` moves painting off the GUI thread, but your onPaint code still runs in JavaScript. For vector outlines that change often, `Shape` is usually the better tool. For per-pixel effects, use `ShaderEffect`.
+
+## Differences from HTML5 canvas
+
+- `ctx.reset()` exists in QML (and in recent browsers): clear everything and reset state.
+- Text uses Qt fonts. `ctx.font = "bold 20px sans-serif"` works.
+- `ctx.ellipse()` and `ctx.roundedRect()` are QML extensions, with different arguments from the web.
+- Images must be loaded first with `loadImage(url)`. Wait for `onImageLoaded`, then `drawImage()`.
+- `canvasSize` and `canvasWindow` let you paint a canvas larger than the item and scroll through it (tiling).
+
+## Common pitfalls
+
+- **Nothing updates:** you forgot `requestPaint()`.
+- **Old drawings stay on screen:** call `ctx.reset()` or `ctx.clearRect(0, 0, width, height)` at the start of onPaint.
+- **`getContext` returns null:** the Canvas isn't available yet. Paint in onPaint, or wait for `onAvailable`.
+- **The canvas is empty:** it has no width or height.

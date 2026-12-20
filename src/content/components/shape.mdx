@@ -1,0 +1,110 @@
+---
+name: Shape
+module: QtQuick.Shapes
+category: graphics
+since: "6.0"
+inherits: Item
+summary: Draws resolution-independent vector outlines (lines, curves, arcs, SVG paths) with strokes, fills and gradients, rendered on the GPU.
+replica: "graphics:shape"
+props:
+  - { name: segment, type: enum, default: Cubic, options: [Line, Quad, Cubic, Arc], virtual: true, group: Example, doc: "Which path element joins the two end points: PathLine, PathQuad, PathCubic or PathArc." }
+  - { name: radiusX, type: real, default: 260, min: 40, max: 400, step: 1, virtual: true, group: Example, doc: "PathArc.radiusX. If the radii are too small to reach the end point, Qt scales them up." }
+  - { name: radiusY, type: real, default: 200, min: 40, max: 400, step: 1, virtual: true, group: Example, doc: "PathArc.radiusY." }
+  - { name: useLargeArc, type: bool, default: false, virtual: true, group: Example, doc: "PathArc.useLargeArc: take the long way round (more than 180°)." }
+  - { name: direction, type: enum, default: Clockwise, options: [Clockwise, Counterclockwise], virtual: true, group: Example, doc: "PathArc.direction." }
+  - { name: value, type: real, default: 68, min: 0, max: 100, step: 1, virtual: true, group: Example, doc: "Progress in percent. The code stores it as 0…1 in a custom property." }
+  - { name: cornerRadius, type: real, default: 26, min: 0, max: 85, step: 1, virtual: true, group: Example, doc: "Radius of the four PathArc corners." }
+  - { name: points, type: int, default: 5, min: 3, max: 12, step: 1, virtual: true, group: Example, doc: "Number of tips." }
+  - { name: innerRatio, type: real, default: 0.45, min: 0.1, max: 0.95, step: 0.01, virtual: true, group: Example, doc: "Inner radius as a fraction of the outer one." }
+  - { name: polygram, type: bool, default: false, virtual: true, group: Example, doc: "Draw a self-crossing star polygon instead, which makes fillRule visible." }
+  - { name: icon, type: enum, default: Pin, options: [Pin, Heart, Bolt], virtual: true, group: Example, doc: "Which SVG path data to show." }
+  - { name: strokeColor, type: color, default: "#41cd52", qt: "#ffffff", group: Stroke, doc: "ShapePath.strokeColor. Set it to \"transparent\" for no outline." }
+  - { name: strokeWidth, type: real, default: 6, qt: 1, min: 0, max: 40, step: 0.5, group: Stroke, doc: "Width in pixels, centred on the path." }
+  - { name: strokeStyle, type: enum, default: SolidLine, qt: SolidLine, prefix: "ShapePath.", options: [SolidLine, DashLine], group: Stroke }
+  - { name: dashPattern, type: string, default: "4, 2", qt: "4, 2", group: Stroke, doc: "Dash, gap, dash, gap… in units of strokeWidth, not pixels." }
+  - { name: dashOffset, type: real, default: 0, qt: 0, min: 0, max: 20, step: 0.5, group: Stroke, doc: "Shifts where the pattern starts. Animate it for marching ants." }
+  - { name: capStyle, type: enum, default: SquareCap, qt: SquareCap, prefix: "ShapePath.", options: [FlatCap, SquareCap, RoundCap], group: Stroke, doc: "How open ends finish." }
+  - { name: joinStyle, type: enum, default: BevelJoin, qt: BevelJoin, prefix: "ShapePath.", options: [MiterJoin, BevelJoin, RoundJoin], group: Stroke, doc: "How corners are drawn." }
+  - { name: miterLimit, type: real, default: 2, qt: 2, min: 1, max: 10, step: 0.5, group: Stroke, doc: "Past this length (in stroke widths), a MiterJoin falls back to a bevel." }
+  - { name: fillEnabled, type: bool, default: true, virtual: true, group: Fill, doc: "Not a real property: off writes fillColor: \"transparent\". The Qt default fill is white, even for open paths." }
+  - { name: fillColor, type: color, default: "#2b6fd6", qt: "#ffffff", group: Fill, doc: "ShapePath.fillColor." }
+  - { name: fillRule, type: enum, default: OddEvenFill, qt: OddEvenFill, prefix: "ShapePath.", options: [OddEvenFill, WindingFill], group: Fill, doc: "Which parts of a self-crossing or nested outline count as inside." }
+  - { name: preferredRendererType, type: enum, default: UnknownRenderer, qt: UnknownRenderer, prefix: "Shape.", options: [UnknownRenderer, GeometryRenderer, CurveRenderer], since: "6.6", group: Shape, doc: "CurveRenderer draws curves in the fragment shader: smooth edges at any zoom without MSAA." }
+signals: []
+related: [Canvas, Gradient, MultiEffect, Rectangle]
+docs: https://doc.qt.io/qt-6/qml-qtquick-shapes-shape.html
+---
+
+## How it works
+
+A **Shape** is an Item that contains one or more **ShapePath** objects. Each ShapePath is a pen and a brush (`strokeColor`, `strokeWidth`, `fillColor`, …) plus a list of **path elements** that describe the outline:
+
+| Element | Draws | Key properties |
+|---|---|---|
+| `PathLine` | a straight line | `x`, `y` |
+| `PathQuad` | a quadratic Bézier curve | `controlX/Y`, `x`, `y` |
+| `PathCubic` | a cubic Bézier curve | `control1X/Y`, `control2X/Y`, `x`, `y` |
+| `PathArc` | part of an ellipse between two points | `radiusX/Y`, `useLargeArc`, `direction` |
+| `PathAngleArc` | an arc given by centre and angles | `centerX/Y`, `radiusX/Y`, `startAngle`, `sweepAngle` |
+| `PathPolyline` | many lines from a list of points | `path: [Qt.point(…), …]` |
+| `PathSvg` | SVG path data | `path: "M 10 10 L …"` |
+
+The outline starts at `startX`, `startY`, and each element continues from where the last one ended. Coordinates are in the Shape's own pixels. The Shape does not size itself to fit its paths, so give it a size or anchors.
+
+Open the **Curve editor** example above and drag the handles. The round handles are points the curve passes **through**. The square ones are **control points**: they pull the curve toward them without the curve touching them.
+
+<div class="callout tip"><span>💡</span><p>Every ShapePath can have its own colours, so one Shape can hold a whole illustration. The <b>Progress ring</b> example uses two paths: a grey track and the coloured arc on top.</p></div>
+
+## Real-world uses
+
+- **Progress and gauges.** A `PathAngleArc` with `sweepAngle: 360 * value` is a progress ring. Add a `Behavior on sweepAngle` and it animates.
+- **Charts and sparklines.** `PathPolyline` takes an array of points, so a `map()` over your data is the whole chart. A second path closed along the bottom, filled with a fading `LinearGradient`, gives the area under the line.
+- **Custom outlines.** Speech bubbles, tabs with a notch, ticket shapes, tooltips with an arrow: things a `Rectangle` with `radius` can't do.
+- **Icons.** Paste path data from Figma, Inkscape or an icon set into `PathSvg`. The icon stays sharp at any size and takes `fillColor` from your theme.
+- **Generated shapes.** A JavaScript binding on `path` can build stars, polygons or waves from a few properties, and the outline rebuilds when they change.
+
+## Stroke: caps, joins and dashes
+
+- **`capStyle`** finishes open ends. `FlatCap` stops exactly at the end point. `SquareCap` (the default) and `RoundCap` extend past it by half the stroke width.
+- **`joinStyle`** shapes corners. `MiterJoin` makes sharp tips, which are cut off once they get longer than `miterLimit` × `strokeWidth`. `BevelJoin` (the default) cuts every corner. `RoundJoin` rounds them.
+- **`strokeStyle: ShapePath.DashLine`** uses `dashPattern`, whose numbers are multiples of `strokeWidth`. `[4, 2]` with a 3 px stroke means 12 px dashes and 6 px gaps.
+
+Animate `dashOffset` for the "marching ants" around a selection:
+
+```qml
+ShapePath {
+    strokeStyle: ShapePath.DashLine
+    dashPattern: [3, 3]
+    NumberAnimation on dashOffset { from: 0; to: 6; duration: 600; loops: Animation.Infinite }
+}
+```
+
+## Fill and fillRule
+
+A ShapePath is filled even when it isn't closed: Qt joins the last point back to the first. **The default `fillColor` is white**, so a "line" often shows up as a white wedge. Set `fillColor: "transparent"` for pure strokes.
+
+When an outline crosses itself or has a hole, `fillRule` decides what is inside:
+
+- **`OddEvenFill`** (default): a point is inside if a ray from it crosses the outline an odd number of times. Overlaps become holes.
+- **`WindingFill`**: it counts direction too. Areas wrapped twice in the same direction stay filled.
+
+Try the **Star badge** with `polygram` on, and the **SVG icon** Pin, whose hole is drawn in the same direction as the outer outline.
+
+## Gradients
+
+`fillGradient` takes a `LinearGradient`, `RadialGradient` or `ConicalGradient` from QtQuick.Shapes. Their coordinates are in the Shape's pixels, unlike a Rectangle's `gradient`, which always spans the whole item. See [Gradient](../gradient) for all three types and the spread modes.
+
+## Performance and rendering
+
+- The default **GeometryRenderer** turns paths into triangles on the CPU. Edges are only smooth with multisampling: `layer.enabled: true` plus `layer.samples: 4` on the Shape, or MSAA on the whole window.
+- **`preferredRendererType: Shape.CurveRenderer`** (Qt 6.6+) evaluates curves on the GPU. Edges are anti-aliased and stay sharp when scaled or zoomed, without MSAA.
+- Changing a path re-triangulates it. For hundreds of animated points, set **`asynchronous: true`** so the work happens on a worker thread.
+- Paths are not clipped to the Shape. Set `clip: true` if they must stay inside.
+
+## Common pitfalls
+
+- **A line shows up as a white triangle:** the default fill is white. Set `fillColor: "transparent"`.
+- **Nothing is visible:** the Shape has no size, or `strokeColor` is transparent and `fillColor` matches the background.
+- **Jagged edges:** use CurveRenderer, or enable layer multisampling.
+- **Dashes look wrong after changing the width:** `dashPattern` is in stroke widths, so dashes scale with `strokeWidth`.
+- **Angles go the "wrong" way:** in `PathAngleArc`, 0° is 3 o'clock and positive angles turn clockwise, because y points down. Use `startAngle: -90` to start at 12 o'clock.

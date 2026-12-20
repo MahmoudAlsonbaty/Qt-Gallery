@@ -1,0 +1,101 @@
+---
+name: Gradient
+module: QtQuick
+category: graphics
+since: "6.0"
+summary: Smooth colour transitions. Gradient fills a Rectangle; LinearGradient, RadialGradient and ConicalGradient fill Shape paths.
+replica: "graphics:gradient"
+props:
+  - { name: kind, type: enum, default: Rectangle, options: [Rectangle, Linear, Radial, Conical], virtual: true, group: Example, doc: "Rectangle uses Gradient. The others are ShapePath.fillGradient types from QtQuick.Shapes." }
+  - { name: orientation, type: enum, default: Vertical, qt: Vertical, prefix: "Gradient.", options: [Vertical, Horizontal], group: Gradient, doc: "Top to bottom, or left to right. There is no angle: for diagonals, use a Shape LinearGradient." }
+  - { name: radius, type: real, default: 18, qt: 0, min: 0, max: 46, step: 1, group: Rectangle, doc: "Rectangle.radius. The gradient follows the rounded corners." }
+  - { name: spread, type: enum, default: PadSpread, qt: PadSpread, prefix: "ShapeGradient.", options: [PadSpread, RepeatSpread, ReflectSpread], group: ShapeGradient, doc: "What happens beyond the ends of the gradient line or circle." }
+  - { name: centerRadius, type: real, default: 260, min: 10, max: 500, step: 1, group: RadialGradient, doc: "Radius of the outer (centre) circle, where position 1 is." }
+  - { name: focalRadius, type: real, default: 0, qt: 0, min: 0, max: 200, step: 1, group: RadialGradient, doc: "Radius of the focal circle, where position 0 is." }
+  - { name: angle, type: real, default: 90, qt: 0, min: 0, max: 360, step: 1, group: ConicalGradient, doc: "Start angle in degrees, counter-clockwise from 3 o'clock." }
+  - { name: animate, type: bool, default: true, virtual: true, group: ConicalGradient, doc: "Adds a NumberAnimation on angle." }
+signals: []
+related: [Rectangle, Shape, MultiEffect, Canvas]
+docs: https://doc.qt.io/qt-6/qml-qtquick-gradient.html
+---
+
+## How it works
+
+A gradient is a list of **GradientStop**s. Each stop has a `position` from 0.0 to 1.0 and a `color`, and Qt blends the colours in between:
+
+```qml
+Rectangle {
+    width: 300; height: 90; radius: 18
+    gradient: Gradient {
+        GradientStop { position: 0.0; color: "#6ee787" }
+        GradientStop { position: 1.0; color: "#238a33" }
+    }
+}
+```
+
+Use the bar under the stage to try it: drag a marker to move a stop, click the bar to add one, and pick a colour and alpha for the selected stop. The code updates as you go.
+
+<div class="callout tip"><span>💡</span><p>Colours can be transparent. Qt writes alpha <b>first</b>: <code>"#99000000"</code> is black at 60% opacity. The <b>Text scrim</b> example fades from <code>#00000000</code> to <code>#e6000000</code>.</p></div>
+
+## Two families of gradients
+
+| | Gradient | LinearGradient / RadialGradient / ConicalGradient |
+|---|---|---|
+| Module | QtQuick | QtQuick.Shapes |
+| Used by | `Rectangle.gradient` | `ShapePath.fillGradient` |
+| Direction | `Vertical` or `Horizontal`, over the whole item | any line, circle or angle, in pixels |
+| Spread modes | no | `PadSpread`, `RepeatSpread`, `ReflectSpread` |
+
+So a Rectangle can only do vertical or horizontal. For a diagonal, either rotate the Rectangle inside a clipping parent, or use a Shape with a `LinearGradient`, whose `x1, y1` → `x2, y2` line can point anywhere.
+
+## LinearGradient, RadialGradient, ConicalGradient
+
+- **LinearGradient**: position 0 at `x1, y1`, position 1 at `x2, y2`. Colours are constant along lines at right angles to that one. In the **Striped progress** example, drag the two handles.
+- **RadialGradient**: blends from a focal circle (`focalX/Y`, `focalRadius`) at position 0 to a centre circle (`centerX/Y`, `centerRadius`) at position 1. Move the focal point off-centre for a light that seems to come from one side. Try **Spotlight**.
+- **ConicalGradient**: sweeps around `centerX, centerY`, starting at `angle` degrees and going counter-clockwise. Colour wheels and spinners. See **Loading spinner**.
+
+The **spread** decides what happens past the ends: `PadSpread` repeats the end colours, `RepeatSpread` starts the gradient again, `ReflectSpread` mirrors it back and forth. A short gradient line with `RepeatSpread` and hard stops gives stripes.
+
+## Hard edges
+
+Put two stops at the **same position** and you get an instant change instead of a blend:
+
+```qml
+GradientStop { position: 0.5; color: "#f5b544" }
+GradientStop { position: 0.5; color: "#2a2f36" }
+```
+
+## Real-world uses
+
+- **Depth on buttons and cards**: a gentle light-to-dark ramp, often only a few percent apart.
+- **Readable text on images**: a transparent-to-dark scrim behind captions.
+- **Backgrounds**: skies, brand washes, empty states.
+- **Progress and status**: striped bars, health bars from green to red.
+- **Highlights**: radial glows behind a featured item, vignettes around content.
+- **Spinners and colour pickers**: conical gradients.
+
+## Animating gradients
+
+Stop positions and colours are normal properties, so you can bind and animate them:
+
+```qml
+GradientStop {
+    position: 0.5
+    color: dark ? "#1b2a5c" : "#8fd3ff"
+    Behavior on color { ColorAnimation { duration: 400 } }
+}
+```
+
+For a ConicalGradient, a `NumberAnimation on angle` makes it spin (turn on `animate` in the Loading spinner).
+
+## Presets
+
+`Gradient` also has about 180 built-in presets from the WebGradients collection, such as `gradient: Gradient.NightFade`. Only their vertical and horizontal versions are used, so some look different from the website.
+
+## Common pitfalls
+
+- **The gradient goes the wrong way:** a Rectangle gradient is vertical unless you set `orientation: Gradient.Horizontal`.
+- **`color` is ignored:** when `gradient` is set, the Rectangle's `color` is not used.
+- **Shape gradient coordinates look off:** they are in the Shape's pixels, not 0…1 fractions.
+- **Banding on large dark gradients:** it comes from 8-bit colour. Add a little noise on top or pick closer colours.
+- **Stops in random order:** that's fine, Qt sorts them by position.
