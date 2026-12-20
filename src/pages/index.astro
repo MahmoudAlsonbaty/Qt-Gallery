@@ -5,6 +5,7 @@ import Showcase from '../components/Showcase.svelte';
 import Featured from '../components/Featured.svelte';
 import { categories } from '../lib/catalog';
 import { url } from '../lib/url';
+import type { Spec } from '../layoutlab/tree';
 
 const entries = await getCollection('components');
 const written = new Set(entries.map((e) => e.id));
@@ -31,6 +32,7 @@ const cards = entries
     summary: e.data.summary,
     href: url(`/${e.data.category}/${e.id}`),
     values: previewValues[e.id] ?? Object.fromEntries(e.data.props.map((p) => [p.name, p.default])),
+    lab: e.data.lab as Spec | undefined,
   }));
 const first = cards[0];
 

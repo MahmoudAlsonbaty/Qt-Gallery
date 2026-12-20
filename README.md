@@ -33,4 +33,23 @@ One-time setup: **Settings → Pages → Build and deployment → Source: GitHub
 
 Snippet `body` templates support `{{prop}}` placeholders and line guards such as `?orientation=Vertical: width: 260`.
 
+## Layout pages
+
+Layout pages (`category: layouts`) use the **layout lab** (`src/layoutlab/`) instead of a replica: a tree of items you can add to, nest, reorder and select, with each child's `Layout.*` or `anchors.*` properties in the panel. The page's `lab:` frontmatter gives the starting tree:
+
+```yaml
+lab:
+  kind: RowLayout
+  props: { width: 460, height: 110 }
+  children:
+    - { kind: Rectangle, props: { implicitWidth: 50, "Layout.fillWidth": true } }
+    - { kind: Button, props: { text: "OK" } }
+```
+
+`engine.ts` is a port of how Qt places items: QGridLayoutEngine's space sharing for the layouts, the positioners, and anchors. Control sizes follow the selected style, measured with Qt 6.12. To compare the engine with real Qt on random trees (needs a desktop Qt install and Node 23.6+):
+
+```sh
+QML_BIN=C:/Qt/6.12.1/mingw_64/bin/qml.exe node scripts/check-layout-engine.mjs 300 1
+```
+
 Props whose `since` is at or above `RECENT_SINCE` (`src/lib/version.ts`) get a version badge and a warning on the page.

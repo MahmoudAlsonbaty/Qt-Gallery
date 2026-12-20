@@ -23,6 +23,7 @@
   <div class="head">
     <label for="p-{prop.name}" title={prop.doc}>
       <span class="name">{prop.name}</span>
+      {#if prop.min === -1 && v === -1}<span class="unset" title="-1 means not set">not set</span>{/if}
       {#if prop.live}<span class="live" title="The component writes this too — interact with it and watch">⇄</span>{/if}
       {#if prop.since && isRecent(prop.since)}<span class="badge recent" title="Added in Qt {prop.since}">{prop.since}+</span>{/if}
       {#if !atDefault && prop.qt !== undefined}
@@ -66,6 +67,10 @@
       style:--p="{((Number(v) - min) / (max - min || 1)) * 100}%"
       oninput={(e) => set(Number(e.currentTarget.value))}
     />
+  {:else if prop.type === 'enum' && (prop.options?.length ?? 0) > 6}
+    <select id="p-{prop.name}" class="select" value={String(v)} onchange={(e) => set(e.currentTarget.value)}>
+      {#each prop.options ?? [] as opt}<option value={opt}>{opt}</option>{/each}
+    </select>
   {:else if prop.type === 'enum'}
     <div class="seg" role="radiogroup" aria-label={prop.name}>
       {#each prop.options ?? [] as opt}
@@ -89,6 +94,13 @@
   label { display: flex; align-items: center; gap: 6px; cursor: default; }
   .name { font: 500 12.5px var(--mono); color: var(--text); }
   .live { color: var(--accent); font-size: 12px; }
+  .unset { font: 500 10px var(--font); color: var(--text-3); border: 1px dashed var(--line-2); border-radius: 4px; padding: 0 5px; }
+  .select {
+    width: 100%; margin-top: 8px; font: 12.5px var(--mono); color: var(--text); cursor: pointer;
+    background: rgba(255,255,255,.04); border: 1px solid var(--line); border-radius: 7px; padding: 5px 7px;
+  }
+  .select:focus { outline: none; border-color: var(--accent); }
+  .select option { background: #12161c; }
   .doc { margin: 6px 0 0; font-size: 12px; line-height: 1.45; color: var(--text-3); }
   .reset {
     font: 500 10.5px var(--font); color: var(--text-3); background: none; border: 1px solid var(--line);

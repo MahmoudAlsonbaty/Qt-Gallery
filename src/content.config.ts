@@ -20,6 +20,11 @@ const prop = z.object({
   group: z.string().optional(),
 });
 
+// A layout lab tree: the root container and its starting children.
+const labNode: z.ZodType<{ kind: string; props?: Record<string, unknown>; children?: unknown[] }> = z.lazy(() =>
+  z.object({ kind: z.string(), props: z.record(z.string(), z.unknown()).optional(), children: z.array(labNode).optional() }),
+);
+
 const components = defineCollection({
   loader: glob({ pattern: '**/*.mdx', base: './src/content/components' }),
   schema: z.object({
@@ -38,6 +43,7 @@ const components = defineCollection({
     imports: z.array(z.string()).optional(),
     related: z.array(z.string()).default([]),
     docs: z.string().optional(),
+    lab: labNode.optional(),
   }),
 });
 

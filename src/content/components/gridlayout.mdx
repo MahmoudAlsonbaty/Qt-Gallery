@@ -1,0 +1,77 @@
+---
+name: GridLayout
+module: QtQuick.Layouts
+category: layouts
+since: "6.0"
+inherits: Item
+summary: Arranges its children in rows and columns and resizes them. Children can span several cells or be placed in a given cell.
+replica: Layout
+props: []
+signals: []
+lab:
+  kind: GridLayout
+  props: { columns: 3, width: 440, height: 230 }
+  children:
+    - { kind: Label, props: { text: "Name" } }
+    - { kind: TextField, props: { "Layout.fillWidth": true, "Layout.columnSpan": 2 } }
+    - { kind: Label, props: { text: "Notes", "Layout.alignment.v": AlignTop } }
+    - { kind: Rectangle, props: { implicitHeight: 60, "Layout.fillWidth": true, "Layout.fillHeight": true, "Layout.columnSpan": 2 } }
+    - kind: RowLayout
+      props: { "Layout.columnSpan": 3, "Layout.alignment.h": AlignRight }
+      children:
+        - { kind: Button, props: { text: "Cancel" } }
+        - { kind: Button, props: { text: "Save" } }
+related: [RowLayout, ColumnLayout, Grid, StackLayout]
+---
+
+## How it works
+
+A GridLayout fills its cells in order: left to right, then onto the next row once `columns` cells are used. With `flow: GridLayout.TopToBottom` it fills columns first and wraps after `rows`.
+
+Each **column** is as wide as the widest preferred width in it, and each **row** as tall as the tallest preferred height. Extra space then goes to the columns and rows that have a fill child, the same way as in a RowLayout or ColumnLayout: in proportion to their preferred sizes, or by stretch factor.
+
+`columns` has **no limit by default**. Without it, a GridLayout puts everything on one row, like a RowLayout.
+
+## Spanning and placing
+
+- **`Layout.columnSpan` / `Layout.rowSpan`** make a child cover several cells. If it needs more room than those cells have, the extra is shared among them.
+- **`Layout.row` / `Layout.column`** put a child in a given cell. Set only one and the other is 0. A column at or past `columns` is ignored, and the child takes the next free cell.
+
+The next child without a position continues from the one before, skipping cells that are already taken.
+
+In the starting example the text field and the notes box span two columns, and the buttons sit in a RowLayout that spans all three and is aligned right. That RowLayout fills by default, but it can't grow past what its buttons want, so `Layout.alignment` decides where it sits. Turn on **Guides** to see the cells.
+
+## Spacing
+
+`columnSpacing` and `rowSpacing` are separate, and both default to 5. A hidden child takes no cell. A row or column with nothing in it takes no space and gets no spacing.
+
+## uniformCellWidths and uniformCellHeights
+
+Qt 6.6 added `uniformCellWidths` and `uniformCellHeights`. They make all columns the same width (or all rows the same height), whatever their children want. This is useful for keypads and button grids.
+
+```qml
+GridLayout {
+    columns: 3
+    uniformCellWidths: true
+    uniformCellHeights: true
+    Repeater {
+        model: 9
+        Button {
+            text: index + 1
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+        }
+    }
+}
+```
+
+## GridLayout or Grid?
+
+A **Grid** only positions its children: each keeps its own size. A **GridLayout** resizes them, supports spans, and reacts to its own size. Use a Grid for icons of a fixed size, and a GridLayout for forms and anything that should stretch.
+
+## Common pitfalls
+
+- **Everything is on one row:** set `columns`.
+- **A column is too wide:** one child in it has a large preferred width (a long Label, say). Give it `Layout.fillWidth: true` and a smaller `Layout.preferredWidth`, or set `Layout.maximumWidth`.
+- **Children overlap:** two children were given the same `Layout.row` and `Layout.column`. Qt doesn't stop you.
+- **The label isn't beside its field:** a span or an explicit `Layout.column` moved the order. Check the Geometry pane.

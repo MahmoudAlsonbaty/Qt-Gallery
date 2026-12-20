@@ -1,0 +1,88 @@
+---
+name: Anchors
+module: QtQuick
+category: layouts
+since: "6.0"
+summary: Attach an item's edges and centre lines to its parent or its siblings. Every Item has anchors.
+replica: Layout
+props: []
+signals: []
+docs: https://doc.qt.io/qt-6/qtquick-positioning-anchors.html
+lab:
+  kind: Anchors
+  props: { width: 420, height: 260 }
+  children:
+    - { kind: Rectangle, props: { id: header, width: -1, height: 40, "anchors.left": parent.left, "anchors.right": parent.right, "anchors.top": parent.top } }
+    - { kind: Rectangle, props: { id: footer, width: -1, height: 32, "anchors.left": parent.left, "anchors.right": parent.right, "anchors.bottom": parent.bottom } }
+    - { kind: Rectangle, props: { id: sidebar, width: 90, height: -1, "anchors.left": parent.left, "anchors.top": header.bottom, "anchors.bottom": footer.top, "anchors.margins": 8 } }
+    - { kind: Rectangle, props: { id: content, width: -1, height: -1, "anchors.left": sidebar.right, "anchors.right": parent.right, "anchors.top": header.bottom, "anchors.bottom": footer.top, "anchors.margins": 8 } }
+    - { kind: Button, props: { id: action, text: "Centred", "anchors.centerIn": content } }
+related: [RowLayout, ColumnLayout, Row, Column]
+---
+
+## How it works
+
+Every item has seven invisible **anchor lines**: `left`, `horizontalCenter` and `right` across, `top`, `verticalCenter` and `bottom` down (plus `baseline` for text). An anchor ties one of an item's lines to a line of its **parent** or of a **sibling**:
+
+```qml
+Rectangle {
+    id: sidebar
+    width: 90
+    anchors.left: parent.left
+    anchors.top: header.bottom
+    anchors.bottom: footer.top
+}
+```
+
+The anchors are kept up to date: when `header` gets taller, `sidebar` moves down and gets shorter.
+
+The starting example is a typical window: a header and a footer across the top and bottom, a sidebar between them, a content area to the right of the sidebar, and a Button centred in the content area. Select an item to see its anchors. With **Guides** on, the orange lines show what each item is tied to.
+
+## Anchors set the size too
+
+One anchor on an axis **moves** the item. Two opposite anchors (`left` and `right`, or `top` and `bottom`) also **size** it, and any `width` or `height` you set on that axis is ignored. The sidebar above has a fixed width but takes its height from the header and footer.
+
+| You set | Position from | Size from |
+|---|---|---|
+| `left` | the anchor | `width` |
+| `left` + `right` | the anchors | the anchors |
+| `horizontalCenter` | the anchor | `width` |
+| `left` + `horizontalCenter` | the anchor | twice the distance between them |
+
+## Shorthands
+
+- **`anchors.fill: target`** is left, right, top and bottom to the same target.
+- **`anchors.centerIn: target`** is horizontalCenter and verticalCenter.
+
+## Margins and offsets
+
+`anchors.margins` puts the same gap on every **edge** anchor, and `leftMargin`, `topMargin` and the rest override it for one edge. A margin only applies to an edge that is anchored.
+
+Centre anchors don't use margins. They use `horizontalCenterOffset` and `verticalCenterOffset`.
+
+Centred items are put on whole pixels by default (`anchors.alignWhenCentered`), so an item with an odd size isn't drawn blurry.
+
+## What you can anchor to
+
+Only the **parent** or a **sibling** (an item with the same parent). Anchoring to anything else, such as a child of a sibling, is an error.
+
+## Anchors and layouts don't mix
+
+Inside a Row, Column or Layout, the positioner sets the child's position, so anchors on that axis conflict with it. Qt warns and the result is undefined. A child of a RowLayout should use `Layout.alignment`. A child of a Row may only use vertical anchors.
+
+Anchors and layouts work well together one level apart: anchor the layout to its parent, and let the layout handle its children.
+
+```qml
+ColumnLayout {
+    anchors.fill: parent
+    anchors.margins: 12
+    // children use Layout.* here
+}
+```
+
+## Common pitfalls
+
+- **`anchors.fill: parent` plus `width: 100`:** the width is ignored. Anchors win on that axis.
+- **Anchor loops:** A anchored to B and B to A. Qt warns about a binding loop. Follow the chain and break it.
+- **Animating `x` does nothing:** an anchored axis can't be moved by setting `x` or `y`. Change the anchors in a `State` with `AnchorChanges`, and animate with `AnchorAnimation`.
+- **A sibling's id isn't found:** ids only resolve inside the same QML file. To anchor to an item defined elsewhere, pass it in through a property.

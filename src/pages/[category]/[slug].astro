@@ -2,6 +2,7 @@
 import { getCollection, render, type CollectionEntry } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import Playground from '../../playground/Playground.svelte';
+import LayoutPlayground from '../../layoutlab/LayoutPlayground.svelte';
 import LearnedToggle from '../../components/LearnedToggle.svelte';
 import { categoryById } from '../../lib/catalog';
 import { isRecent, RECENT_SINCE } from '../../lib/version';
@@ -57,7 +58,7 @@ const docsHref = d.docs ?? `https://doc.qt.io/qt-6/qml-${d.module.toLowerCase().
     )}
   </header>
 
-  <Playground client:load def={def} />
+  {d.lab ? <LayoutPlayground client:load def={def} /> : <Playground client:load def={def} />}
 
   <div class="lesson">
     <article class="prose">

@@ -1,0 +1,64 @@
+---
+name: Grid
+module: QtQuick
+category: layouts
+since: "6.0"
+inherits: Item
+summary: A positioner that places its children in rows and columns. Each column is as wide as its widest child; nothing is resized.
+replica: Layout
+props: []
+signals: []
+lab:
+  kind: Grid
+  props: { columns: 3, spacing: 6, padding: 8, horizontalItemAlignment: AlignHCenter, verticalItemAlignment: AlignVCenter }
+  children:
+    - { kind: Rectangle, props: { width: 60, height: 40 } }
+    - { kind: Rectangle, props: { width: 30, height: 60 } }
+    - { kind: Rectangle, props: { width: 80, height: 30 } }
+    - { kind: Rectangle, props: { width: 40, height: 40 } }
+    - { kind: Rectangle, props: { width: 70, height: 24 } }
+    - { kind: Rectangle, props: { width: 50, height: 50 } }
+    - { kind: Rectangle, props: { width: 90, height: 30 } }
+related: [Row, Column, Flow, GridLayout]
+---
+
+## How it works
+
+A Grid places its children in cells, row by row (or column by column with `flow: Grid.TopToBottom`). The children keep their own size. Each **column** is as wide as its widest child, and each **row** as tall as its tallest.
+
+How many columns:
+
+- Set `columns` and the Grid adds rows as needed.
+- Set `rows` and it adds columns as needed.
+- Set neither and you get **4 columns**.
+
+## Alignment in a cell
+
+A child smaller than its cell sits in the top-left corner. `horizontalItemAlignment` (`Grid.AlignLeft`, `AlignHCenter`, `AlignRight`) and `verticalItemAlignment` (`Grid.AlignTop`, `AlignVCenter`, `AlignBottom`) move every child in its cell. Turn on **Guides** to see the cells.
+
+## Spacing
+
+`spacing` sets both gaps. `rowSpacing` and `columnSpacing` override it for one direction. The spacing between columns is there even when a column is empty: a Grid with `columns: 3` and one child is still as wide as that child plus two gaps.
+
+Hidden children and children with a width or height of 0 are skipped, and the next child takes their cell.
+
+## Grid or GridLayout?
+
+Use a **Grid** when the items have a fixed size, like icons, swatches or thumbnails. Use a **GridLayout** when they should stretch, span cells or line up with labels in a form.
+
+```qml
+Grid {
+    columns: 4
+    spacing: 4
+    Repeater {
+        model: ["red", "orange", "gold", "green", "teal", "blue", "purple", "pink"]
+        Rectangle { width: 32; height: 32; radius: 4; color: modelData }
+    }
+}
+```
+
+## Common pitfalls
+
+- **The grid has 4 columns, not what you expected:** neither `columns` nor `rows` is set.
+- **One wide child makes a whole column wide:** columns follow their widest child. That's how a Grid works; a GridLayout with `Layout.maximumWidth` gives you more control.
+- **Children can't span cells:** a Grid has no spans. Use a GridLayout and `Layout.columnSpan`.

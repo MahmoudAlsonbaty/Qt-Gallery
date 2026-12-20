@@ -54,6 +54,8 @@ export interface ComponentDef {
   imports?: string[];
   related: string[];
   docs?: string;
+  /** Layout pages: the starting tree of the layout lab, used instead of a replica. */
+  lab?: { kind: string; props?: Values; children?: unknown[] };
 }
 
 export type Values = Record<string, unknown>;

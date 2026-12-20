@@ -1,0 +1,61 @@
+---
+name: Flow
+module: QtQuick
+category: layouts
+since: "6.0"
+inherits: Item
+summary: A positioner that lays its children out like words in a paragraph, wrapping to a new line when the width runs out.
+replica: Layout
+props: []
+signals: []
+lab:
+  kind: Flow
+  props: { width: 300, spacing: 6, padding: 8 }
+  children:
+    - { kind: Rectangle, props: { width: 70, height: 30 } }
+    - { kind: Rectangle, props: { width: 110, height: 30 } }
+    - { kind: Rectangle, props: { width: 50, height: 30 } }
+    - { kind: Rectangle, props: { width: 90, height: 44 } }
+    - { kind: Rectangle, props: { width: 60, height: 30 } }
+    - { kind: Rectangle, props: { width: 120, height: 30 } }
+    - { kind: Rectangle, props: { width: 40, height: 30 } }
+related: [Row, Grid, GridLayout]
+---
+
+## How it works
+
+A Flow places its children left to right, `spacing` apart. When the next child doesn't fit before the right edge (the width minus `rightPadding`), it starts a new line. Each line is as tall as its tallest child, and the lines are `spacing` apart. Children are never resized.
+
+Drag the green handle on the stage to change the width and watch the children wrap.
+
+## It needs a width
+
+A Flow wraps at its **own width**. Without one, nothing tells it where the edge is, and everything stays on one line. Give it a width, or anchors:
+
+```qml
+Flow {
+    anchors.left: parent.left
+    anchors.right: parent.right
+    spacing: 6
+    Repeater {
+        model: ["Qt", "Quick", "Controls", "Layouts", "Shapes", "Multimedia"]
+        Button { text: modelData }
+    }
+}
+```
+
+Set the width to -1 in the playground (the root's `width`) to see what happens without one.
+
+## Top to bottom
+
+With `flow: Flow.TopToBottom` the children go down in columns and wrap at the Flow's **height**, so then the Flow needs a height instead.
+
+## Right to left
+
+`layoutDirection: Qt.RightToLeft` fills each line from the right edge.
+
+## Common pitfalls
+
+- **A child wider than the Flow:** it still goes on a line of its own, and overflows. The first child on a line never wraps.
+- **The Flow is taller than its children:** the height comes from the lines, and changes as they wrap. Don't bind the Flow's height to something that depends on its children.
+- **Tags in a layout:** a Flow inside a ColumnLayout needs `Layout.fillWidth: true` to get a width to wrap at.

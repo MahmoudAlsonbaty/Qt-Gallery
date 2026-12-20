@@ -1,0 +1,62 @@
+---
+name: Column
+module: QtQuick
+category: layouts
+since: "6.0"
+inherits: Item
+summary: A positioner that stacks its children top to bottom, with spacing. It never resizes them.
+replica: Layout
+props: []
+signals: []
+lab:
+  kind: Column
+  props: { spacing: 8, padding: 12 }
+  children:
+    - { kind: Label, props: { text: "Column" } }
+    - { kind: Rectangle, props: { width: 140, height: 30 } }
+    - { kind: Button, props: { text: "Button" } }
+    - { kind: Rectangle, props: { width: 80, height: 44 } }
+related: [Row, Grid, Flow, ColumnLayout]
+---
+
+## How it works
+
+A Column sets each child's `y` so the children stack top to bottom, `spacing` apart. Like every positioner it **never resizes** its children: each keeps its own `width` and `height`, at the left edge.
+
+The Column is as wide as its widest child and as tall as all of them plus spacing and padding. Hidden children, and children with a width or height of 0, are skipped along with their spacing.
+
+## Full-width children
+
+A child can't fill the Column's width with `anchors.fill`, which conflicts with the Column. But it can bind to the Column's width when that width comes from somewhere else:
+
+```qml
+Column {
+    width: 240           // set here, not from the children
+    spacing: 6
+    Label { text: "Title" }
+    Rectangle {
+        width: parent.width
+        height: 1
+        color: "gray"
+    }
+}
+```
+
+If the Column has no width of its own, `width: parent.width` is a binding loop: the Column's width comes from that child. When children need to stretch, a **ColumnLayout** with `Layout.fillWidth: true` is usually simpler.
+
+## Centring children horizontally
+
+Horizontal anchors are allowed in a Column, because it only sets `y`:
+
+```qml
+Button {
+    text: "OK"
+    anchors.horizontalCenter: parent.horizontalCenter
+}
+```
+
+## Common pitfalls
+
+- **A long list in a Column is slow:** a Column creates every child up front. For long lists of data use a **ListView**, which only creates what's visible.
+- **The Column doesn't scroll:** positioners don't scroll. Put it in a `ScrollView` or `Flickable`, and set `contentHeight` to the Column's height.
+- **A child with no height disappears:** a 0-height child is skipped. Give it a height, or an implicit height.

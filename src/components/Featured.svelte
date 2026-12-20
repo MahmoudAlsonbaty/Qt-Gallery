@@ -2,6 +2,8 @@
   import { onMount } from 'svelte';
   import { prefs, initPrefs } from '../lib/prefs.svelte';
   import { replicas } from '../replicas';
+  import LabPreview from '../layoutlab/LabPreview.svelte';
+  import type { Spec } from '../layoutlab/tree';
   import type { Values } from '../lib/types';
 
   interface Card {
@@ -11,6 +13,7 @@
     summary: string;
     module: string;
     values: Values;
+    lab?: Spec;
   }
   let { cards }: { cards: Card[] } = $props();
   onMount(initPrefs);
@@ -24,7 +27,7 @@
     {@const Replica = replicas[card.replica]}
     <article class="card">
       <div class="preview qt-stage" data-qt-style={prefs.style} data-qt-theme={prefs.dark ? 'dark' : 'light'}>
-        {#if Replica}<Replica bind:values={state[i]} />{/if}
+        {#if card.lab}<LabPreview spec={card.lab} />{:else if Replica}<Replica bind:values={state[i]} />{/if}
       </div>
       <a class="body" href={card.href}>
         <div class="top">

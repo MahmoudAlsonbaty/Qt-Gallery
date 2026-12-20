@@ -1,0 +1,71 @@
+---
+name: StackLayout
+module: QtQuick.Layouts
+category: layouts
+since: "6.0"
+inherits: Item
+summary: Shows one child at a time, picked by currentIndex. Often paired with a TabBar.
+replica: Layout
+props: []
+signals: []
+lab:
+  kind: StackLayout
+  props: { width: 340, height: 190, currentIndex: 0 }
+  children:
+    - { kind: Rectangle, props: { implicitWidth: 120, implicitHeight: 80 } }
+    - { kind: Rectangle, props: { implicitWidth: 120, implicitHeight: 80, "Layout.fillWidth": false, "Layout.fillHeight": false } }
+    - kind: ColumnLayout
+      children:
+        - { kind: Label, props: { text: "Page three" } }
+        - { kind: Button, props: { text: "Continue" } }
+related: [ColumnLayout, TabBar, SwipeView, StackView]
+---
+
+## How it works
+
+All children of a StackLayout sit on top of each other, and only the one at **`currentIndex`** is visible. The StackLayout sets every child's `visible` itself, so don't set it yourself.
+
+Unlike the other layouts, a StackLayout's children have **`Layout.fillWidth` and `Layout.fillHeight` set to true by default**. The current child fills the whole layout, within its minimum and maximum size. Turn fill off and the child keeps its preferred size, in the **top-left** corner. `Layout.alignment` has no effect here.
+
+Change `currentIndex` on the StackLayout, or click a page in the item list: picking a hidden page brings it to the front.
+
+## Its own size
+
+The StackLayout's implicit size is the largest preferred size of **all** its children, including the hidden ones. So switching pages doesn't make the layout jump in size.
+
+## With a TabBar
+
+```qml
+ColumnLayout {
+    anchors.fill: parent
+    TabBar {
+        id: bar
+        Layout.fillWidth: true
+        TabButton { text: "General" }
+        TabButton { text: "Network" }
+    }
+    StackLayout {
+        currentIndex: bar.currentIndex
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        GeneralPage {}
+        NetworkPage {}
+    }
+}
+```
+
+A hidden page keeps its state (text typed in a field, scroll position), because it is only hidden, not destroyed. Each child can read its own index from `StackLayout.index` and check `StackLayout.isCurrentItem`.
+
+## StackLayout, SwipeView or StackView?
+
+| Use | When you want |
+|---|---|
+| **StackLayout** | Fixed pages, switched by index, no animation |
+| **SwipeView** | The same, but the user can swipe between pages |
+| **StackView** | Push and pop pages with transitions, like a navigation stack |
+
+## Common pitfalls
+
+- **A page is tiny:** it has `Layout.fillWidth: false` (or a maximum size). Pages fill by default.
+- **Setting `visible: true` on a page does nothing:** the StackLayout overrides it. Change `currentIndex`.
+- **Pages are created up front:** every child is built when the StackLayout is, even if it is never shown. Wrap heavy pages in a `Loader` with `active: StackLayout.isCurrentItem`.

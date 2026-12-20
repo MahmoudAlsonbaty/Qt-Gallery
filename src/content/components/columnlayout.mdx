@@ -1,0 +1,64 @@
+---
+name: ColumnLayout
+module: QtQuick.Layouts
+category: layouts
+since: "6.0"
+inherits: Item
+summary: Stacks its children top to bottom and resizes them to share the height. The vertical twin of RowLayout.
+replica: Layout
+props: []
+signals: []
+lab:
+  kind: ColumnLayout
+  props: { width: 280, height: 320 }
+  children:
+    - { kind: Label, props: { text: "Settings" } }
+    - { kind: TextField, props: { "Layout.fillWidth": true } }
+    - { kind: Rectangle, props: { implicitHeight: 60, "Layout.fillWidth": true, "Layout.fillHeight": true } }
+    - { kind: Item, props: { "Layout.fillHeight": true } }
+    - { kind: Button, props: { text: "Save", "Layout.alignment.h": AlignRight } }
+related: [RowLayout, GridLayout, Column, StackLayout]
+---
+
+## How it works
+
+A ColumnLayout works like a **RowLayout** turned on its side. Every visible child gets a **cell**, the cells are stacked with `spacing` between them, and the height is shared using each child's minimum, preferred and maximum height:
+
+- **preferred**: `Layout.preferredHeight`, or else `implicitHeight`
+- **minimum / maximum**: `Layout.minimumHeight` / `Layout.maximumHeight`
+
+Only children with **`Layout.fillHeight: true`** take extra height, shared in proportion to their preferred heights. In the starting example the green rectangle and the empty Item both fill. Drag the stage's bottom edge and watch them share the space: the rectangle wants 60 px and the Item wants 0, so the rectangle gets almost all of it.
+
+## Width
+
+The column's width is the widest child's preferred width. A child that doesn't fill is placed at the **left** of the column by default. `Layout.fillWidth: true` makes it as wide as the column. `Layout.alignment: Qt.AlignHCenter` or `Qt.AlignRight` moves it.
+
+## Spacers
+
+An empty `Item` with `Layout.fillHeight: true` is a spacer: it takes the free space and pushes everything after it to the bottom.
+
+```qml
+ColumnLayout {
+    anchors.fill: parent
+    Label { text: "Settings" }
+    TextField { Layout.fillWidth: true }
+    Item { Layout.fillHeight: true }      // pushes the button down
+    Button {
+        text: "Save"
+        Layout.alignment: Qt.AlignRight
+    }
+}
+```
+
+Spacers share the space with other fill children like anyone else. An Item has no implicit size, so it only gets a sliver while another fill child has a preferred height. Give both the same `Layout.preferredHeight` to split it evenly, or use `Layout.verticalStretchFactor`.
+
+## uniformCellSizes
+
+With `uniformCellSizes: true` (Qt 6.6+) every cell is the same height, whatever its child wants. The cells all share the largest minimum and the smallest maximum, and the height is split evenly.
+
+## Common pitfalls
+
+- **Nothing grows when the window gets taller:** no child has `Layout.fillHeight`, or the ColumnLayout itself has no height. Use `anchors.fill: parent`.
+- **A child is narrower than the column:** that's the default. Add `Layout.fillWidth: true`.
+- **Setting `height` on a child does nothing:** the layout owns it. Use `Layout.preferredHeight`.
+- **A Text wraps strangely:** a wrapping Text needs a width before it can report its height. Give it `Layout.fillWidth: true` (or a `Layout.preferredWidth`) and `wrapMode: Text.Wrap`.

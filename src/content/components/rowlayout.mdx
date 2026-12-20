@@ -1,0 +1,80 @@
+---
+name: RowLayout
+module: QtQuick.Layouts
+category: layouts
+since: "6.0"
+inherits: Item
+summary: Puts its children side by side and resizes them to share the width, based on each child's minimum, preferred and maximum size.
+replica: Layout
+props: []
+signals: []
+lab:
+  kind: RowLayout
+  props: { width: 460, height: 110 }
+  children:
+    - { kind: Rectangle, props: { implicitWidth: 50, "Layout.fillWidth": true } }
+    - { kind: Rectangle, props: { implicitWidth: 100, "Layout.fillWidth": true } }
+    - { kind: Button, props: { text: "OK" } }
+related: [ColumnLayout, GridLayout, Row, Anchors]
+---
+
+## How it works
+
+A RowLayout gives every visible child a **cell**, and puts the cells side by side with `spacing` between them. How wide each cell gets depends on three numbers the child carries:
+
+| Hint | Where it comes from |
+|---|---|
+| **preferred** | `Layout.preferredWidth`, or else the child's `implicitWidth` |
+| **minimum** | `Layout.minimumWidth` (0 if not set) |
+| **maximum** | `Layout.maximumWidth` (no limit if not set) |
+
+The layout sums the preferred widths (plus spacing and margins) and compares that with its own width. The **Geometry** pane under the playground shows each child's hints and the size it got. Drag the green corner of the stage to change the width and watch the numbers.
+
+## Who gets the extra space
+
+Only children with **`Layout.fillWidth: true`** grow. The others stay at their preferred width.
+
+The extra space is **not** split evenly. It is shared in proportion to each fill child's preferred width. The starting example has two fill rectangles that want 50 and 100 px. In a 400 px row they become 133 and 267 px, not 175 and 225.
+
+To share space by ratio instead, set `Layout.horizontalStretchFactor` (Qt 6.5+) on the fill children. Once one child has a stretch factor, fill children without one get nothing extra.
+
+If **no** child fills, the cells still grow, but the items in them don't. Each item sits at the left of its cell (`Layout.alignment` moves it), so the extra width shows up as gaps. Turn on **Guides** to see the cells (blue) and the spacing (pink).
+
+## When there isn't enough room
+
+Below the preferred total, fill children shrink toward their `Layout.minimumWidth`. Items without fillWidth never shrink. Once every fill child is at its minimum, the row overflows its own width.
+
+So **`Layout.minimumWidth` and `Layout.maximumWidth` do nothing without `Layout.fillWidth`**. A child that doesn't fill keeps its preferred width (clamped between min and max). Select an item and the playground tells you when this is the case.
+
+## Height
+
+Each child is centred vertically by default. Use `Layout.alignment: Qt.AlignTop` (or `AlignBottom`) to move it, or `Layout.fillHeight: true` to make it as tall as the row. The row's implicit height is the tallest child's preferred height.
+
+## Margins and hidden children
+
+`Layout.margins` (and `leftMargin` and the rest) add space around a child **inside its cell**. They add to the spacing; they don't replace it.
+
+A child with `visible: false` takes no cell and no spacing. Hide one in the playground and the others close the gap.
+
+## Don't set width on children
+
+The layout sets each child's `width` and `height` itself. Set the preferred size with `Layout.preferredWidth`, or give the item an `implicitWidth`.
+
+```qml
+RowLayout {
+    anchors.fill: parent
+    Label { text: "Name" }
+    TextField { Layout.fillWidth: true }
+    Button { text: "OK" }
+}
+```
+
+Qt uses `width` only as a fallback, for items whose `implicitWidth` is 0 (a plain Rectangle): `Rectangle { width: 50 }` gets 50 px, but `Rectangle { implicitWidth: 60; width: 90 }` gets 60.
+
+## Common pitfalls
+
+- **Everything is squashed to the left:** the layout has no width. Give it `anchors.fill: parent`, a `width`, or `Layout.fillWidth: true` when it sits in another layout.
+- **A child won't stretch:** it needs `Layout.fillWidth: true`. A `maximumWidth` may also be stopping it.
+- **Two fill children don't get equal widths:** extra space follows preferred widths. Give them the same `Layout.preferredWidth` (0 works), or the same stretch factor.
+- **Anchors on a child:** a layout positions its children, so `anchors.left` and the like fight with it. Qt warns, and the results are undefined.
+- **A nested layout:** a RowLayout inside a ColumnLayout has `Layout.fillWidth` set to true by default, but it only grows if one of its own children fills.

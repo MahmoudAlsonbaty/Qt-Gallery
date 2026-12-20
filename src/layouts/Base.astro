@@ -1,4 +1,5 @@
 ---
+import { propsFor, type Kind } from '../layoutlab/kinds';
 import '../styles/global.css';
 import '../replicas/qt-styles.css';
 import { getCollection } from 'astro:content';
@@ -14,6 +15,14 @@ interface Props {
 const { title, description = 'An interactive visual reference for Qt Quick and Qt Quick Controls.', current } = Astro.props;
 
 const entries = await getCollection('components');
+// Layout pages list their container's properties, and what children get from it.
+const propNames = (d?: (typeof entries)[number]['data']) => {
+  if (!d) return [];
+  if (!d.lab) return d.props.map((p) => p.name);
+  const kind = d.lab.kind as Kind;
+  const child = d.lab.kind === 'Anchors' ? propsFor('Rectangle', kind, []) : propsFor('Rectangle', kind);
+  return [...new Set([...propsFor(kind, undefined), ...child].map((p) => p.name).filter((n) => !n.endsWith('.h') && !n.endsWith('.v')))];
+};
 const available = new Map(entries.map((e) => [e.id, e.data.category]));
 const searchIndex = categories.flatMap((c) =>
   c.items.map((i) => ({
@@ -21,7 +30,7 @@ const searchIndex = categories.flatMap((c) =>
     category: c.title,
     href: available.has(i.slug) ? url(`/${c.id}/${i.slug}`) : null,
     summary: entries.find((e) => e.id === i.slug)?.data.summary ?? '',
-    props: entries.find((e) => e.id === i.slug)?.data.props.map((p) => p.name) ?? [],
+    props: propNames(entries.find((e) => e.id === i.slug)?.data),
   })),
 );
 const path = Astro.url.pathname.replace(/\/$/, '');

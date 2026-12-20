@@ -1,0 +1,80 @@
+---
+name: Row
+module: QtQuick
+category: layouts
+since: "6.0"
+inherits: Item
+summary: A positioner that puts its children side by side, with spacing. It never resizes them.
+replica: Layout
+props: []
+signals: []
+lab:
+  kind: Row
+  props: { spacing: 8, padding: 10 }
+  children:
+    - { kind: Rectangle, props: { width: 60, height: 40 } }
+    - { kind: Rectangle, props: { width: 40, height: 64 } }
+    - { kind: Button, props: { text: "Button" } }
+    - { kind: Rectangle, props: { width: 80, height: 28 } }
+related: [Column, Grid, Flow, RowLayout]
+---
+
+## How it works
+
+A Row is a **positioner**: it sets each child's `x` so they sit side by side, `spacing` apart. It never changes a child's size. Every child keeps its own `width` and `height` (or its implicit size), and is placed at the top.
+
+The Row's own size is what its children add up to: the widths plus the spacing and padding, and the height of the tallest child. You can't make it share space. For that, use a **RowLayout**.
+
+## Skipped children
+
+A child that is hidden, or whose width or height is 0, is **skipped**, along with its spacing. Set a rectangle's width to 0 in the playground and its neighbours close up. This makes it easy to show and hide items without leaving holes.
+
+## Padding and direction
+
+`padding` (and `leftPadding`, `topPadding` and the rest) adds space inside the Row's edges. Turn on **Guides** to see it.
+
+`layoutDirection: Qt.RightToLeft` reverses the order, for right-to-left languages. If you give the Row a width, the children are packed against its right edge.
+
+## Children can't use horizontal anchors
+
+The Row owns its children's `x`, so `anchors.left`, `anchors.right`, `anchors.horizontalCenter` and `anchors.fill` on a child conflict with it, and Qt warns. Vertical anchors are allowed, and they're the usual way to centre children vertically:
+
+```qml
+Row {
+    spacing: 8
+    Rectangle { width: 40; height: 40; color: "tomato" }
+    Label {
+        text: "Centred"
+        anchors.verticalCenter: parent.verticalCenter
+    }
+}
+```
+
+## Animating changes
+
+Positioners can animate children that move or appear, with the `move`, `add` and `populate` transitions:
+
+```qml
+Row {
+    spacing: 8
+    move: Transition { NumberAnimation { properties: "x"; duration: 200 } }
+    add: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1 } }
+}
+```
+
+The playground animates moves too: hide a child and watch the others slide over.
+
+## Row or RowLayout?
+
+| Row | RowLayout |
+|---|---|
+| Children keep their size | Children are resized (`Layout.fillWidth`) |
+| Cheap: only sets `x` | Works out min / preferred / max for each child |
+| Skips zero-sized children | Keeps them: they still get spacing |
+| `move` / `add` transitions | No transitions |
+
+## Common pitfalls
+
+- **A child with `width: parent.width`:** the parent is the Row, whose width comes from its children. That's a binding loop.
+- **A child doesn't show up:** it has no size. A Rectangle without `width` and `height` is 0 × 0 and is skipped.
+- **The Row ignores the width you set:** a set width only matters for `RightToLeft`. The children are still placed by their own sizes.
