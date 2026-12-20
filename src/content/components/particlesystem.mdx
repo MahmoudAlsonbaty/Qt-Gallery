@@ -1,0 +1,125 @@
+---
+name: ParticleSystem
+module: QtQuick.Particles
+category: graphics
+since: "6.0"
+summary: Hundreds or thousands of small moving images, emitted, pushed and drawn by cooperating types. For confetti, sparks, snow, fire and trails.
+replica: "graphics:particlesystem"
+props:
+  - { name: running, type: bool, default: true, qt: true, group: ParticleSystem, doc: "Pause and resume the whole simulation." }
+  - { name: emitRate, type: real, default: 200, qt: 10, min: 0, max: 800, step: 5, group: Emitter, doc: "Particles per second." }
+  - { name: lifeSpan, type: int, default: 2000, qt: 1000, min: 100, max: 10000, step: 50, group: Emitter, doc: "How long each particle lives, in ms." }
+  - { name: lifeSpanVariation, type: int, default: 0, qt: 0, min: 0, max: 3000, step: 50, group: Emitter, doc: "± random variation of lifeSpan." }
+  - { name: size, type: real, default: 16, qt: 16, min: 1, max: 80, step: 1, group: Emitter, doc: "Size in pixels at birth." }
+  - { name: endSize, type: real, default: -1, qt: -1, min: -1, max: 80, step: 1, group: Emitter, doc: "Size at death. -1 keeps the start size." }
+  - { name: sizeVariation, type: real, default: 0, qt: 0, min: 0, max: 30, step: 1, group: Emitter, doc: "± random variation, applied to both size and endSize." }
+  - { name: angle, type: real, default: 270, min: 0, max: 360, step: 1, virtual: true, group: "Emitter.velocity: AngleDirection", doc: "Degrees, clockwise from 3 o'clock. 270 is straight up." }
+  - { name: angleVariation, type: real, default: 0, min: 0, max: 180, step: 1, virtual: true, group: "Emitter.velocity: AngleDirection", doc: "± degrees around angle. 180 sends particles in every direction." }
+  - { name: magnitude, type: real, default: 200, min: 0, max: 600, step: 5, virtual: true, group: "Emitter.velocity: AngleDirection", doc: "Speed in pixels per second." }
+  - { name: magnitudeVariation, type: real, default: 0, min: 0, max: 300, step: 5, virtual: true, group: "Emitter.velocity: AngleDirection" }
+  - { name: color, type: color, default: "#5aa8ff", virtual: true, group: ImageParticle, doc: "Tints the image. Without a color, the image's own colours are used." }
+  - { name: colorVariation, type: real, default: 0, qt: 0, min: 0, max: 1, step: 0.01, group: ImageParticle, doc: "Random variation per particle. 1 gives every particle a random colour." }
+  - { name: alpha, type: real, default: 1, qt: 1, min: 0, max: 1, step: 0.01, group: ImageParticle }
+  - { name: rotationVariation, type: real, default: 0, qt: 0, min: 0, max: 180, step: 1, group: ImageParticle, doc: "± degrees of random starting rotation." }
+  - { name: rotationVelocityVariation, type: real, default: 0, qt: 0, min: 0, max: 720, step: 5, group: ImageParticle, doc: "± degrees per second of random spin." }
+  - { name: entryEffect, type: enum, default: Fade, qt: Fade, prefix: "ImageParticle.", options: [None, Fade, Scale], group: ImageParticle, doc: "How particles appear and disappear." }
+  - { name: image, type: enum, default: glowdot, options: [glowdot, star, fuzzydot], virtual: true, group: ImageParticle, doc: "One of the images built into QtQuick.Particles (qrc:///particleresources/)." }
+  - { name: gravity, type: real, default: 0, min: 0, max: 600, step: 5, virtual: true, group: Affectors, doc: "Gravity.magnitude, in pixels per second²." }
+  - { name: wander, type: real, default: 60, min: 0, max: 200, step: 5, virtual: true, group: Affectors, doc: "Wander.xVariance: how far particles drift sideways." }
+  - { name: turbulence, type: real, default: 40, min: 0, max: 150, step: 5, virtual: true, group: Affectors, doc: "Turbulence.strength: a noise field that pushes particles around." }
+signals:
+  - { name: emitParticles, args: "Array particles", doc: "Emitter: a batch was just emitted. Use it to change particles from JavaScript (slow for many)." }
+related: [ShaderEffect, Canvas, MultiEffect, Image]
+docs: https://doc.qt.io/qt-6/qtquick-particles-qmlmodule.html
+---
+
+## How it works
+
+A particle effect is built from small types that share one **ParticleSystem**:
+
+| Type | Job | Examples |
+|---|---|---|
+| `ParticleSystem` | runs the simulation | `running`, `paused` |
+| `Emitter` | creates particles: where, how many, how fast | `emitRate`, `lifeSpan`, `size`, `velocity` |
+| painter | draws them | `ImageParticle`, `ItemParticle` |
+| affector | changes them while alive | `Gravity`, `Wander`, `Turbulence`, `Attractor`, `Age` |
+
+Each type points at the system with `system: sys`, or is declared inside it:
+
+```qml
+import QtQuick.Particles
+
+ParticleSystem { id: sys }
+
+ImageParticle {
+    system: sys
+    source: "qrc:///particleresources/glowdot.png"
+    color: "#5aa8ff"
+}
+
+Emitter {
+    system: sys
+    x: 310; y: 370; width: 20; height: 4
+    emitRate: 260
+    lifeSpan: 2400
+    velocity: AngleDirection { angle: 270; angleVariation: 14; magnitude: 340 }
+}
+
+Gravity { system: sys; anchors.fill: parent; angle: 90; magnitude: 300 }
+```
+
+Particles aren't QML items. They're data in the system, drawn in a few GPU batches, so thousands of them stay cheap.
+
+## How many particles are alive?
+
+At a steady rate, the number alive settles at about **`emitRate × lifeSpan / 1000`**: 260 per second that each live 2.4 s gives about 620. The Inspector shows the live count next to that estimate. It's the number to watch for performance: a long `lifeSpan` adds up fast.
+
+## Directions
+
+`velocity` and `acceleration` take a **direction** type:
+
+- **`AngleDirection`**: an `angle` (degrees, clockwise from 3 o'clock, so 270 is up) and a `magnitude` (px/s), each with a variation. Fans, sprays and bursts.
+- **`PointDirection`**: an `x` and `y` speed with variations. Snow drifting down, wind.
+- **`TargetDirection`**: toward a point or an item. Particles flying into a basket.
+- **`CumulativeDirection`**: adds several together.
+
+## Bursts versus streams
+
+A continuous effect uses `emitRate`. For one-off effects, keep the emitter off and fire batches:
+
+```qml
+Emitter { id: emitter; system: sys; enabled: false /* … */ }
+
+TapHandler { onTapped: emitter.burst(40) }       // 40 particles at once
+```
+
+`burst(count, x, y)` can also take a position. The **Like burst** and **Confetti** examples work this way. `pulse(duration)` turns a disabled emitter on for a while.
+
+## Real-world uses
+
+- **Celebration**: confetti or sparkles when an order is placed or a level is cleared.
+- **Feedback**: a burst on like, favourite or "add to cart".
+- **Atmosphere**: snow, rain, dust, bubbles, fireflies in the background.
+- **Games**: fire, smoke, explosions, magic trails, pickups.
+- **Pointer effects**: trails that follow the mouse or a dragged item.
+
+## Painters
+
+- **ImageParticle** draws an image per particle, tinted by `color`. It supports `colorVariation`, `rotation`, `rotationVelocity`, `entryEffect` and sprite animations. QtQuick.Particles includes `glowdot.png`, `star.png`, `fuzzydot.png` and `noise.png` under `qrc:///particleresources/`.
+- **ItemParticle** uses a QML `delegate` per particle. Flexible (any item can be a particle), but much slower: use it for tens of particles, not thousands.
+
+Use `groups` to send different emitters to different painters and affectors, e.g. sparks and smoke from one fire.
+
+## Performance
+
+- Cost grows with the number of particles alive and their **size** (overdraw). Thousands of small particles are fine. Hundreds of large, overlapping ones can be slow on mobile GPUs.
+- Affectors run on the CPU for every particle they touch. Limit them with their own `x`, `y`, `width`, `height`, or `groups`.
+- Stop effects that aren't visible: `running: false` on the system, or `enabled: false` on emitters.
+
+## Common pitfalls
+
+- **Nothing appears:** there is no painter (an `ImageParticle`) on the same system, or the ImageParticle has no `source`.
+- **Particles appear in the corner:** the Emitter has no position or size.
+- **The angle seems wrong:** 0° points right and angles go clockwise, so 90 is down and 270 is up.
+- **The effect stops after a while:** `maximumEmitted` is reached, or the emitter's `enabled` went false.
+- **Setting a property on a particle from QML:** particles aren't items. Use affectors, or the `onEmitParticles` / `onAffectParticles` JavaScript hooks (slow for many particles).

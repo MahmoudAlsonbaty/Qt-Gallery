@@ -1,0 +1,128 @@
+---
+name: ShaderEffect
+module: QtQuick
+category: graphics
+since: "6.0"
+inherits: Item
+summary: Runs your own GPU vertex and fragment shaders on an item, for ripples, transitions, filters, distortion and procedural graphics.
+replica: "graphics:shadereffect"
+props:
+  - { name: amplitude, type: real, default: 0.025, min: 0, max: 0.08, step: 0.001, virtual: true, group: Uniforms, doc: "property real amplitude → float amplitude in ripple.frag." }
+  - { name: frequency, type: real, default: 70, min: 10, max: 140, step: 1, virtual: true, group: Uniforms, doc: "How tightly packed the rings are." }
+  - { name: waveAmplitude, type: real, default: 16, min: 0, max: 40, step: 1, virtual: true, group: Uniforms, doc: "property real amplitude, in pixels, read by wave.vert." }
+  - { name: waveFrequency, type: real, default: 9, min: 1, max: 20, step: 0.5, virtual: true, group: Uniforms, doc: "property real frequency: waves across the flag." }
+  - { name: meshResolution, type: int, default: 32, min: 1, max: 64, step: 1, virtual: true, group: Mesh, doc: "GridMesh.resolution width. The default mesh is 1 × 1: just the four corners." }
+  - { name: progress, type: real, default: 0.5, min: 0, max: 1, step: 0.01, virtual: true, group: Uniforms, doc: "0 shows `from`, 1 shows `to`." }
+  - { name: edge, type: real, default: 0.12, min: 0.02, max: 0.35, step: 0.01, virtual: true, group: Uniforms, doc: "Width of the glowing edge." }
+  - { name: noiseScale, type: real, default: 7, min: 2, max: 24, step: 0.5, virtual: true, group: Uniforms, doc: "property real scale: size of the noise pattern." }
+  - { name: edgeColor, type: color, default: "#ff9a3c", virtual: true, group: Uniforms, doc: "A QML color arrives in the shader as a vec4." }
+  - { name: autoplay, type: bool, default: true, virtual: true, group: Animation, doc: "Animate progress back and forth with a SequentialAnimation." }
+  - { name: sepia, type: real, default: 0.7, min: 0, max: 1, step: 0.01, virtual: true, group: Uniforms }
+  - { name: vignette, type: real, default: 0.6, min: 0, max: 1, step: 0.01, virtual: true, group: Uniforms }
+  - { name: grain, type: real, default: 0.35, min: 0, max: 1, step: 0.01, virtual: true, group: Uniforms }
+  - { name: blockSize, type: real, default: 14, min: 2, max: 40, step: 1, virtual: true, group: Uniforms, doc: "Size of each pixel block, in pixels." }
+  - { name: speed, type: real, default: 0.6, min: 0, max: 3, step: 0.05, virtual: true, group: Uniforms, doc: "Multiplies frameTime before it is added to time." }
+  - { name: patternScale, type: real, default: 6, min: 1, max: 16, step: 0.5, virtual: true, group: Uniforms, doc: "property real scale: zoom of the pattern." }
+  - { name: color1, type: color, default: "#0b1030", virtual: true, group: Uniforms }
+  - { name: color2, type: color, default: "#7b4bd6", virtual: true, group: Uniforms }
+  - { name: color3, type: color, default: "#41cd52", virtual: true, group: Uniforms }
+signals: []
+related: [MultiEffect, Canvas, Shape, Image]
+docs: https://doc.qt.io/qt-6/qml-qtquick-shadereffect.html
+---
+
+## How it works
+
+A ShaderEffect is an item that draws itself with **your shaders**. The **fragment shader** runs once for every pixel the item covers and returns its colour. The optional **vertex shader** runs once per mesh point and can move it.
+
+The bridge between QML and the shader is simple: **every property you declare on the ShaderEffect becomes a uniform with the same name.**
+
+```qml
+ShaderEffect {
+    width: 640; height: 400
+    property variant source: photoTexture    // → sampler2D source
+    property real amplitude: 0.025           // → float amplitude
+    property point center: Qt.point(0.5, 0.5) // → vec2 center
+    fragmentShader: "shaders/ripple.frag.qsb"
+}
+```
+
+Change the property, and the shader sees the new value on the next frame. Animate it, and you have an animated effect. That's how every example above works: open the **.frag** and **.vert** tabs next to `main.qml` to read the shader code.
+
+| QML type | GLSL type |
+|---|---|
+| `real`, `int`, `bool` | `float`, `int`, `bool` |
+| `point`, `size` | `vec2` |
+| `rect` | `vec4` (x, y, width, height) |
+| `color` | `vec4` (r, g, b, a, 0…1) |
+| `matrix4x4` | `mat4` |
+| `Image`, `ShaderEffectSource`, or an item with `layer.enabled` | `sampler2D` |
+
+## Writing a shader for Qt 6
+
+Qt 6 shaders are written in **Vulkan-style GLSL** (`#version 440`) and compiled ahead of time to `.qsb` files, which contain versions for OpenGL, Vulkan, Direct3D and Metal. The rules:
+
+- Uniforms go in **one uniform block** at binding 0, which **starts with `mat4 qt_Matrix` and `float qt_Opacity`**. Your own uniforms follow, in any order.
+- Textures are separate `sampler2D` uniforms with `binding` 1, 2, …
+- The fragment shader reads `qt_TexCoord0` (0…1 across the item) and writes `fragColor`. Multiply by `qt_Opacity` so the item's `opacity` works.
+- If you write both shaders, their uniform blocks must be identical.
+
+Compile with the `qsb` tool, or let CMake do it:
+
+```cmake
+qt_add_shaders(myapp "shaders"
+    PREFIX "/"
+    FILES shaders/ripple.frag shaders/wave.vert shaders/wave.frag
+)
+```
+
+Then use `fragmentShader: "qrc:/shaders/ripple.frag.qsb"`. On this site, the WebAssembly runner bundles these examples' compiled shaders, so **Run real QML** and **Open in Lab** work with them. The preview runs the same GLSL in WebGL.
+
+## Getting a texture from any item
+
+A shader can only read textures. An `Image` is one already. For any other item, wrap it in a **ShaderEffectSource** and hide the original:
+
+```qml
+Item { id: scene; anchors.fill: parent /* … */ }
+
+ShaderEffectSource {
+    id: sceneTexture
+    sourceItem: scene
+    hideSource: true      // only the effect shows it
+    visible: false
+}
+```
+
+The texture updates whenever the scene changes. For a frozen snapshot, set `live: false` and call `scheduleUpdate()` when needed.
+
+## Vertex shaders and meshes
+
+By default a ShaderEffect is a single rectangle: four corners. A vertex shader can only move points that exist, so to bend or wave an item, give it more with **`mesh: GridMesh { resolution: Qt.size(32, 4) }`**. In the **Waving flag** example, lower `meshResolution` and turn on Guides: at 4 the flag folds in straight segments.
+
+Vertices may move outside the item, but the item's bounds don't grow with them, so leave room around it.
+
+## Real-world uses
+
+- **Transitions**: dissolves, wipes and page curls between two `ShaderEffectSource`s, driven by one `progress` property.
+- **Feedback**: ripples on tap, shockwaves, a shimmer across a loading placeholder.
+- **Filters**: colour grading, sepia, vignette, grain, chromatic aberration for camera and media apps.
+- **Privacy**: pixelate or blur a region such as a face or a card number.
+- **Procedural backgrounds**: gradients, plasma, noise and starfields that cost almost no CPU.
+- **Games**: water, heat haze, damage flashes, fog of war.
+
+For shadows, blur, colour adjustments and masks, use **MultiEffect** instead: it is optimised and needs no shader code.
+
+## Performance
+
+- The fragment shader runs for **every pixel, every frame** the item is redrawn. A 1920 × 1080 effect runs it about 2 million times per frame, so keep loops and texture reads small.
+- A changing uniform only costs a tiny buffer update. Animating properties is cheap.
+- `ShaderEffectSource` re-renders its source into a texture whenever the source changes. Hide sources you don't need to update, or set `live: false`.
+- Set `blending: false` if your effect is fully opaque, so the GPU can skip blending.
+
+## Common pitfalls
+
+- **"Failed to deserialize QShader":** you passed a `.frag` file instead of the compiled `.qsb`.
+- **A uniform has no effect:** its name in the shader doesn't match the QML property, or its block is missing `qt_Matrix` / `qt_Opacity` at the top.
+- **The source item shows twice:** set `hideSource: true` on the ShaderEffectSource.
+- **The picture is upside down:** in Qt, `qt_TexCoord0` (0, 0) is the top-left corner. Don't flip y as you would for raw OpenGL.
+- **Inline shader source doesn't work:** Qt 6 doesn't compile GLSL at runtime. Bake it with `qsb` or `qt_add_shaders`.

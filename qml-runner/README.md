@@ -10,7 +10,12 @@ It is a **single-threaded** build (`wasm_singlethread`), so it needs no
 
 Available QML modules: `QtQuick`, `QtQuick.Controls` (the Basic, Material,
 Universal and Fusion styles), `QtQuick.Layouts`, `QtQuick.Shapes`,
-`QtQuick.Effects`, `QtQuick.Dialogs`, `QtQuick.Window`, `QtQml`, `QtQml.Models`.
+`QtQuick.Effects`, `QtQuick.Particles`, `QtQuick.Dialogs`, `QtQuick.Window`, `QtQml`, `QtQml.Models`.
+
+It also bundles the ShaderEffect page's compiled shaders (`shaders/*.qsb`) at
+`qrc:/snippet/shaders/`, so a snippet can use `fragmentShader: "shaders/ripple.frag.qsb"`.
+Rebuild them with `node scripts/build-shaders.mjs` after editing a shader in
+`src/graphics/shadereffect/shaders/`.
 
 ## Files
 

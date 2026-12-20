@@ -15,6 +15,7 @@ import QtQuick.Templates as T
 import QtQuick.Layouts
 import QtQuick.Shapes
 import QtQuick.Effects
+import QtQuick.Particles
 import QtQuick.Dialogs
 
 Item {}

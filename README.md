@@ -53,3 +53,26 @@ QML_BIN=C:/Qt/6.12.1/mingw_64/bin/qml.exe node scripts/check-layout-engine.mjs 3
 ```
 
 Props whose `since` is at or above `RECENT_SINCE` (`src/lib/version.ts`) get a version badge and a warning on the page.
+
+## Graphics pages
+
+Graphics pages (`category: graphics`, `replica: "graphics:<name>"`) use the **graphics playground** (`src/graphics/`): a 640 × 400 stage whose coordinates match the generated `main.qml` one to one, a row of real-world examples (presets), the props panel, the code (plus shader files), and an inspector with live readouts and events.
+
+Each demo lives in `src/graphics/<name>/`:
+
+- `demo.ts`: the presets and `code(values, preset)`, which writes the full `main.qml`. No browser APIs, so Node can import it.
+- `Stage.svelte`: the browser preview. Shape draws the same path model with SVG, Canvas runs the exact `onPaint` code, ShaderEffect runs the same GLSL in WebGL 2, MultiEffect and ParticleSystem are close approximations.
+- `index.ts`: registers it in `src/graphics/index.ts`.
+
+To check every example against real Qt, write them out and open them with the `qml` tool:
+
+```sh
+node scripts/dump-graphics.mjs out/              # out/shape-curve.qml, …
+C:/Qt/6.12.1/mingw_64/bin/qml.exe out/shape-curve.qml
+```
+
+ShaderEffect examples load `shaders/*.qsb`. The sources are in `src/graphics/shadereffect/shaders/`. After editing one, rebuild the `.qsb` files (the WebAssembly runner bundles them) and commit them:
+
+```sh
+QSB_BIN=C:/Qt/6.12.1/mingw_64/bin/qsb.exe node scripts/build-shaders.mjs
+```

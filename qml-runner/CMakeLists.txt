@@ -17,6 +17,7 @@ find_package(Qt6 6.5 REQUIRED COMPONENTS
     QuickShapes
     QuickEffects
     QuickDialogs2
+    QuickParticles
 )
 
 qt_standard_project_setup(REQUIRES 6.5)
@@ -46,6 +47,16 @@ target_link_libraries(qmlrunner PRIVATE
     Qt6::QuickShapes
     Qt6::QuickEffects
     Qt6::QuickDialogs2
+    Qt6::QuickParticles
+)
+
+# Precompiled shaders for the ShaderEffect page, built from src/graphics/shadereffect/shaders
+# by scripts/build-shaders.mjs. They live next to the snippet's URL
+# (qrc:/snippet/Snippet.qml), so a snippet can say fragmentShader: "shaders/ripple.frag.qsb".
+file(GLOB GALLERY_SHADERS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS shaders/*.qsb)
+qt_add_resources(qmlrunner "gallery_shaders"
+    PREFIX "/snippet"
+    FILES ${GALLERY_SHADERS}
 )
 
 if(EMSCRIPTEN)

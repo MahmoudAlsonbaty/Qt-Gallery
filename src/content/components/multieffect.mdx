@@ -1,0 +1,124 @@
+---
+name: MultiEffect
+module: QtQuick.Effects
+category: graphics
+since: "6.5"
+inherits: ShaderEffect
+summary: One fast, combined effect for drop shadows, glows, blur, colour adjustment, colorization and masking of any item.
+replica: "graphics:multieffect"
+props:
+  - { name: hoverLift, type: bool, default: true, virtual: true, group: Example, doc: "Bind the shadow to a HoverHandler so the card rises on hover." }
+  - { name: dialogOpen, type: bool, default: true, virtual: true, group: Example, doc: "Whether the dialog starts visible. The blur is bound to it." }
+  - { name: cardEnabled, type: bool, default: false, virtual: true, group: Example, doc: "card.enabled. The effect switches between normal and the values below." }
+  - { name: pulse, type: bool, default: false, virtual: true, group: Example, doc: "Animate shadowOpacity up and down." }
+  - { name: maskShape, type: enum, default: Circle, options: [Circle, Squircle, Text, Fade], virtual: true, group: Example, doc: "What the mask item contains." }
+  - { name: shadowEnabled, type: bool, default: false, qt: false, group: Shadow }
+  - { name: shadowColor, type: color, default: "#000000", qt: "#000000", group: Shadow }
+  - { name: shadowBlur, type: real, default: 1, qt: 1, min: 0, max: 1, step: 0.01, group: Shadow, doc: "0 is a sharp shadow, 1 is blurred by blurMax pixels." }
+  - { name: shadowOpacity, type: real, default: 1, qt: 1, min: 0, max: 1, step: 0.01, group: Shadow }
+  - { name: shadowHorizontalOffset, type: real, default: 0, qt: 0, min: -40, max: 40, step: 1, group: Shadow }
+  - { name: shadowVerticalOffset, type: real, default: 0, qt: 0, min: -40, max: 40, step: 1, group: Shadow }
+  - { name: shadowScale, type: real, default: 1, qt: 1, min: 0.8, max: 1.4, step: 0.01, group: Shadow, doc: "Grows or shrinks the shadow around its centre." }
+  - { name: blurEnabled, type: bool, default: false, qt: false, group: Blur }
+  - { name: blur, type: real, default: 0, qt: 0, min: 0, max: 1, step: 0.01, group: Blur, doc: "Blur amount, 0…1, as a fraction of blurMax." }
+  - { name: blurMax, type: int, default: 32, qt: 32, min: 0, max: 64, step: 1, group: Blur, doc: "Largest blur radius in pixels. Also sets the shadow blur and the auto padding. Changing it rebuilds the shader." }
+  - { name: blurMultiplier, type: real, default: 0, qt: 0, min: 0, max: 2, step: 0.05, group: Blur, doc: "Spreads the blur further than blurMax. Cheap, but less smooth." }
+  - { name: brightness, type: real, default: 0, qt: 0, min: -1, max: 1, step: 0.01, group: Colour, doc: "Added to every channel. -1 is black, 1 is white." }
+  - { name: contrast, type: real, default: 0, qt: 0, min: -1, max: 1, step: 0.01, group: Colour }
+  - { name: saturation, type: real, default: 0, qt: 0, min: -1, max: 1, step: 0.01, group: Colour, doc: "-1 is greyscale, 1 is extra vivid." }
+  - { name: colorization, type: real, default: 0, qt: 0, min: 0, max: 1, step: 0.01, group: Colour, doc: "How far to tint toward colorizationColor." }
+  - { name: colorizationColor, type: color, default: "#ff0000", qt: "#ff0000", group: Colour }
+  - { name: maskEnabled, type: bool, default: false, qt: false, group: Mask }
+  - { name: maskThresholdMin, type: real, default: 0, qt: 0, min: 0, max: 1, step: 0.01, group: Mask, doc: "Mask alpha below this hides the source." }
+  - { name: maskSpreadAtMin, type: real, default: 0, qt: 0, min: 0, max: 1, step: 0.01, group: Mask, doc: "Softens the edge at the threshold." }
+  - { name: maskInverted, type: bool, default: false, qt: false, group: Mask }
+  - { name: autoPaddingEnabled, type: bool, default: true, qt: true, group: Effect, doc: "Grow the effect's area so blur and shadows aren't cut off." }
+signals: []
+related: [ShaderEffect, Gradient, Shape, Canvas]
+docs: https://doc.qt.io/qt-6/qml-qtquick-effects-multieffect.html
+---
+
+## How it works
+
+MultiEffect takes a **source** item and draws it again with effects applied. You hide the original and put the effect where it was:
+
+```qml
+import QtQuick.Effects
+
+Rectangle {
+    id: card
+    width: 300; height: 180; radius: 18
+    visible: false                 // the effect draws it instead
+}
+
+MultiEffect {
+    source: card
+    anchors.fill: card
+    shadowEnabled: true
+    shadowBlur: 0.9
+    shadowOpacity: 0.3
+    shadowVerticalOffset: 10
+}
+```
+
+Each feature is switched on with its `…Enabled` flag (`shadowEnabled`, `blurEnabled`, `maskEnabled`). The colour adjustments (`brightness`, `contrast`, `saturation`, `colorization`) apply as soon as they aren't 0. All the features run in **one shader pass** chain, so a shadow plus a colour change costs about the same as a shadow alone.
+
+You can also use it as a layer effect, which hides the original for you:
+
+```qml
+Rectangle {
+    width: 300; height: 180; radius: 18
+    layer.enabled: true
+    layer.effect: MultiEffect { saturation: -1 }
+}
+```
+
+<div class="callout tip"><span>💡</span><p>The stage shows a browser approximation made with SVG filters, so it reacts instantly. Click <b>Run real QML</b> to see Qt's exact output.</p></div>
+
+## Real-world uses
+
+- **Elevation.** Drop shadows on cards, menus and floating buttons. Large `shadowBlur` with low `shadowOpacity` looks modern. Bind it to hover or press for a "lift".
+- **Focus and modality.** Blur and dim the page behind a dialog or a bottom sheet.
+- **State.** Grey out disabled or unavailable items with `saturation: -1`. It works on a whole item tree, images included.
+- **Highlight.** A shadow with no offset, in your accent colour, is a glow for selection or focus.
+- **Shape.** Masks make round avatars, squircle icons, and text filled with an image.
+- **Branding.** `colorization` tints photos toward a brand colour, or gives a sepia or night look.
+
+## Shadows and glows
+
+- `shadowBlur` is 0…1, scaled by **`blurMax`** (pixels). `blurMax: 48` with `shadowBlur: 1` gives a 48 px soft shadow.
+- `shadowHorizontalOffset` and `shadowVerticalOffset` move it. Real light comes from above, so use a positive vertical offset.
+- `shadowScale` above 1 makes the shadow larger than the item: with no offset, that is a glow.
+- `autoPaddingEnabled` (on by default) grows the effect's area so the shadow fits. If you turn it off, set `paddingRect` yourself, or the shadow is clipped.
+
+## Blur
+
+`blur` is a 0…1 amount, again scaled by `blurMax`. Animate `blur`, not `blurMax`: **changing `blurMax` rebuilds the shader**, while `blur` is just a uniform. `blurMultiplier` stretches the blur further cheaply, but it starts to look blocky.
+
+For "frosted glass" behind a panel, blur only the part of the background under it: a `ShaderEffectSource` with `sourceRect` set to the panel's area, used as the MultiEffect's source.
+
+## Masks
+
+`maskSource` is another item whose **alpha** decides which pixels of the source stay. The mask item must be a texture, so give it `layer.enabled: true` (and usually `visible: false`).
+
+- `maskThresholdMin` is the alpha below which the source is hidden. `maskSpreadAtMin` softens that edge. Both only change anything where the mask is partly transparent: on the anti-aliased rim of a shape, or across a gradient mask like the **Fade** option, which is how lists fade out at their edges.
+- `maskInverted` keeps the outside instead.
+- A `Text` as the mask fills the letters with the source, like the **Mask** example's Text option.
+
+## Performance
+
+- Effects render the source into a texture, then run a shader on it. One MultiEffect is cheap. Fifty in a scrolling list are not. Put shadows on the few items that need them, or bake shadows into images for long lists.
+- Turning features on and off (`shadowEnabled`, `blurEnabled`, …) and changing `blurMax` switches to a different shader. Animating values like `blur`, `shadowOpacity` and `brightness` is cheap.
+- A hidden source still renders into its texture every time it changes.
+
+## Qt 5 Graphical Effects
+
+MultiEffect replaces `DropShadow`, `FastBlur`, `GaussianBlur`, `Desaturate`, `ColorOverlay`, `BrightnessContrast` and `OpacityMask` from Qt 5's QtGraphicalEffects, which only exists as `Qt5Compat.GraphicalEffects` in Qt 6. Where you used two or three of those stacked, one MultiEffect is enough, and faster.
+
+## Common pitfalls
+
+- **The item shows twice:** you forgot `visible: false` on the source.
+- **The shadow is cut off:** keep `autoPaddingEnabled` on, or set `paddingRect`.
+- **The blur stutters when animated:** you're animating `blurMax`. Animate `blur` instead.
+- **The mask does nothing:** `maskEnabled` is off, or the mask item has no `layer.enabled: true`.
+- **It looks right but input doesn't work:** the effect is just a picture. Mouse areas and handlers on the hidden source still work, but at the source's own position.
