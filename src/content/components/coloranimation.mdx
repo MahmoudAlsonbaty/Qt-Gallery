@@ -1,0 +1,104 @@
+---
+name: ColorAnimation
+module: QtQuick
+category: animation
+since: "6.0"
+inherits: PropertyAnimation
+summary: Fades a color property from one color to another, channel by channel, along an easing curve.
+replica: ColorAnimation
+props:
+  - { name: property, type: enum, default: color, options: [color, border.color], virtual: true, group: Target, doc: "Which color property of rect to animate. Any property of type color works." }
+  - { name: from, type: color, default: "#41cd52", always: true, group: Target, doc: "Start color. Leave it out and the animation starts from the current color." }
+  - { name: to, type: color, default: "#7b61ff", always: true, group: Target, doc: "End color." }
+  - { name: duration, type: int, default: 1000, qt: 250, min: 0, max: 4000, step: 10, group: Timing, doc: "Milliseconds for one run." }
+  - { name: loops, type: enum, default: "1", qt: "1", options: ["1", "2", "3", "Animation.Infinite"], group: Timing }
+  - { name: alwaysRunToEnd, type: bool, default: false, qt: false, group: Timing, doc: "When true, stop() finishes the current loop first." }
+  - { name: running, type: bool, default: false, qt: false, live: true, group: Timing }
+  - { name: easing.type, type: enum, default: InOutQuad, qt: Linear, prefix: "Easing.", options: [Linear, InQuad, OutQuad, InOutQuad, OutInQuad, InCubic, OutCubic, InOutCubic, OutInCubic, InQuart, OutQuart, InOutQuart, OutInQuart, InQuint, OutQuint, InOutQuint, OutInQuint, InSine, OutSine, InOutSine, OutInSine, InExpo, OutExpo, InOutExpo, OutInExpo, InCirc, OutCirc, InOutCirc, OutInCirc, InElastic, OutElastic, InOutElastic, OutInElastic, InBack, OutBack, InOutBack, OutInBack, InBounce, OutBounce, InOutBounce, OutInBounce], group: Easing, doc: "Overshooting curves (Back, Elastic) push channels past the end color until they hit 0 or 255." }
+signals:
+  - { name: started }
+  - { name: stopped }
+  - { name: finished, doc: "It reached the end on its own." }
+  - { name: pausedChanged }
+head: |
+  id: anim
+  target: rect
+  property: "{{property}}"
+example: |
+  import QtQuick
+  import QtQuick.Controls
+
+  ApplicationWindow {
+      width: 640
+      height: 360
+      visible: true
+      title: "ColorAnimation demo"
+
+      Rectangle {
+          id: rect
+          anchors.centerIn: parent
+          width: 220; height: 100; radius: 12
+          color: "#41cd52"
+          border.width: 4
+          border.color: "transparent"
+      }
+
+      {{snippet}}
+
+      Button {
+          anchors.bottom: parent.bottom
+          anchors.horizontalCenter: parent.horizontalCenter
+          anchors.margins: 20
+          text: "Play"
+          onClicked: anim.restart()
+      }
+  }
+related: [NumberAnimation, Behavior, States, Transition, Gradient]
+docs: https://doc.qt.io/qt-6/qml-qtquick-coloranimation.html
+---
+
+import PriceFlashRecipe from '../../recipes/anim/PriceFlashRecipe.svelte';
+import ThemeRecipe from '../../recipes/anim/ThemeRecipe.svelte';
+
+## How it works
+
+A color is four numbers: red, green, blue and alpha. `ColorAnimation` runs one easing curve and uses it to move **each channel separately** from its start to its end value. The readout next to the curve shows the three channels travelling.
+
+That has a visible consequence: the path between two colors is a straight line through RGB space, not around the color wheel. Green to purple passes through a greyish blue in the middle. If the middle looks muddy, add a third color with a `SequentialAnimation` of two `ColorAnimation`s, or pick end colors closer in hue.
+
+<div class="callout tip"><span>💡</span><p>Try this: set <code>to</code> to the complement of <code>from</code> (green → magenta) and scrub to the middle. Then pick <code>OutBack</code>: some channels hit 0 or 255 and stay there for a moment, because Qt clamps every channel.</p></div>
+
+## Transparent colors
+
+`"transparent"` is **black** with zero alpha (`#00000000`). Fading from `"transparent"` to white therefore passes through grey. To fade a color in, animate from the same color with zero alpha, `Qt.rgba(1, 1, 1, 0)`, or animate `opacity` instead.
+
+## Usually it lives in a Behavior or a Transition
+
+You rarely start a `ColorAnimation` by hand. Most of the time the color is set by a state or a binding, and the animation only smooths the change:
+
+```qml
+Rectangle {
+    color: mouseArea.containsMouse ? "#2a2f3a" : "#1d2129"
+    Behavior on color { ColorAnimation { duration: 150 } }
+}
+```
+
+## Real-world examples
+
+### Flash a cell when its value changes
+
+Stock tickers, live scores, dashboards: flash green or red, then fade back. A `SequentialAnimation` of two color steps does it:
+
+<PriceFlashRecipe client:visible />
+
+### Animated light / dark theme switch
+
+Put one `Behavior on color` on every themed surface, then flip a single `dark` property. All the colors change together:
+
+<ThemeRecipe client:visible />
+
+## Common pitfalls
+
+- **Fading from "transparent" looks dark in the middle:** see above. Use the target color with alpha 0.
+- **Animating a gradient:** a `Gradient` has no single color. Animate each `GradientStop`: put `ColorAnimation on color { … }` inside the stop, or give the stop an `id` and use it as the `target`.
+- **I want HSL interpolation:** Qt only interpolates in RGB. Animate a `real` hue property instead and bind `color: Qt.hsla(hue, 0.7, 0.5, 1)`.

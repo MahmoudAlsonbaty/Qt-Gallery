@@ -1,0 +1,142 @@
+---
+name: NumberAnimation
+module: QtQuick
+category: animation
+since: "6.0"
+inherits: PropertyAnimation
+summary: Moves a number property (x, rotation, scale, opacity…) from one value to another over time, along an easing curve.
+replica: NumberAnimation
+props:
+  - { name: property, type: enum, default: x, options: [x, rotation, scale, opacity], virtual: true, group: Target, doc: "Which property of box to animate. Any real-valued property works: width, radius, a custom property…" }
+  - { name: from, type: real, default: 0, min: -360, max: 400, step: 0.1, always: true, group: Target, doc: "Start value. Leave it out in your own code and the animation starts from the property's current value." }
+  - { name: to, type: real, default: 300, min: -360, max: 400, step: 0.1, always: true, group: Target, doc: "End value." }
+  - { name: duration, type: int, default: 800, qt: 250, min: 0, max: 4000, step: 10, group: Timing, doc: "Milliseconds for one run. Qt's default is a quick 250 ms." }
+  - { name: loops, type: enum, default: "1", qt: "1", options: ["1", "2", "3", "Animation.Infinite"], group: Timing, doc: "How many times to run. Each loop starts again from `from`." }
+  - { name: alwaysRunToEnd, type: bool, default: false, qt: false, group: Timing, doc: "When true, stop() lets the current loop finish instead of freezing mid-way. Press Stop while it runs to see it." }
+  - { name: running, type: bool, default: false, qt: false, live: true, group: Timing, doc: "Start or stop it from a binding, e.g. running: mouseArea.containsMouse." }
+  - { name: easing.type, type: enum, default: OutCubic, qt: Linear, prefix: "Easing.", options: [Linear, InQuad, OutQuad, InOutQuad, OutInQuad, InCubic, OutCubic, InOutCubic, OutInCubic, InQuart, OutQuart, InOutQuart, OutInQuart, InQuint, OutQuint, InOutQuint, OutInQuint, InSine, OutSine, InOutSine, OutInSine, InExpo, OutExpo, InOutExpo, OutInExpo, InCirc, OutCirc, InOutCirc, OutInCirc, InElastic, OutElastic, InOutElastic, OutInElastic, InBack, OutBack, InOutBack, OutInBack, InBounce, OutBounce, InOutBounce, OutInBounce], group: Easing, doc: "The shape of the motion: how progress through time maps to progress of the value. Watch the curve." }
+  - { name: easing.amplitude, type: real, default: 1, qt: 1, min: 0, max: 4, step: 0.05, group: Easing, doc: "Elastic and Bounce only: how big the wobble or the bounces are." }
+  - { name: easing.period, type: real, default: 0.3, qt: 0.3, min: 0.05, max: 2, step: 0.05, group: Easing, doc: "Elastic only: the length of one wobble. Smaller is springier." }
+  - { name: easing.overshoot, type: real, default: 1.70158, qt: 1.70158, min: 0, max: 6, step: 0.05, group: Easing, doc: "Back only: how far it overshoots before settling (or winds up before going)." }
+signals:
+  - { name: started, doc: "The animation began running." }
+  - { name: stopped, doc: "It stopped, either because it finished or because you stopped it." }
+  - { name: finished, doc: "It reached the end on its own. Not emitted by stop(), nor for Animation.Infinite." }
+  - { name: pausedChanged, doc: "pause() or resume() was called." }
+head: |
+  id: anim
+  target: box
+  property: "{{property}}"
+example: |
+  import QtQuick
+  import QtQuick.Controls
+
+  ApplicationWindow {
+      width: 640
+      height: 360
+      visible: true
+      title: "NumberAnimation demo"
+
+      Rectangle {
+          id: box
+          x: 40; y: 120
+          width: 64; height: 64; radius: 12
+          color: "#41cd52"
+      }
+
+      {{snippet}}
+
+      Button {
+          anchors.bottom: parent.bottom
+          anchors.horizontalCenter: parent.horizontalCenter
+          anchors.margins: 20
+          text: "Play"
+          onClicked: anim.restart()
+      }
+  }
+related: [PropertyAnimation, ColorAnimation, SpringAnimation, Behavior, SequentialAnimation]
+docs: https://doc.qt.io/qt-6/qml-qtquick-numberanimation.html
+---
+
+import EasingRace from '../../recipes/anim/EasingRace.svelte';
+import CounterRecipe from '../../recipes/anim/CounterRecipe.svelte';
+import PulseRecipe from '../../recipes/anim/PulseRecipe.svelte';
+
+## How it works
+
+Every animation in Qt Quick is the same three steps, sixty times a second:
+
+1. **Time → progress.** `elapsed / duration` gives a number from `0` to `1`. The scrubber above is that number.
+2. **Progress → eased progress.** `easing.type` bends it. With `Linear` nothing changes; with `OutCubic` it rushes ahead early and slows at the end. That's the curve, and the dot riding it.
+3. **Eased progress → value.** `from + (to − from) × eased`. That number is written into the property, and the item moves.
+
+<div class="callout tip"><span>💡</span><p>Try this: set the slow-mo to <b>0.1×</b> and pick <code>OutBack</code>. Watch the dot go <em>above</em> 1 on the curve; that's exactly when the box goes past <code>to</code> and comes back. Then try <code>OutElastic</code> and change <code>easing.period</code>.</p></div>
+
+## Three ways to start it
+
+```qml
+// 1. Standalone, started from code
+NumberAnimation { id: anim; target: box; property: "x"; to: 300; duration: 800 }
+Button { onClicked: anim.restart() }
+
+// 2. Standalone, started by a binding
+NumberAnimation on rotation {            // "on" sets target and property for you
+    from: 0; to: 360; duration: 1200
+    loops: Animation.Infinite
+    running: spinner.visible
+}
+
+// 3. Inside a Behavior or a Transition: you never start it yourself
+Behavior on x { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+```
+
+`start()` does nothing if it is already running; `restart()` always begins again from `from`. In a button handler you nearly always want `restart()`.
+
+## Picking an easing curve
+
+Same distance, same duration, different curves. Press **Race** and see how much the feel changes:
+
+<EasingRace client:visible />
+
+A practical cheat sheet:
+
+| Use | Curve | Why |
+|---|---|---|
+| Things entering the screen | `OutCubic`, `OutQuint` | Arrive fast, settle gently |
+| Things leaving the screen | `InCubic` | Start slow, accelerate away |
+| Moving from one place to another on screen | `InOutCubic`, `InOutQuad` | Smooth at both ends |
+| Playful pop-in (badges, likes) | `OutBack` | A small overshoot feels alive |
+| Spinners, progress, scrolling text | `Linear` | Constant speed is what you want |
+| Drops, landings | `OutBounce` | Physical, but use sparingly |
+
+## stop(), complete() and alwaysRunToEnd
+
+Three different ways an animation can end. Try each with **Stop** and **Complete** in the playground:
+
+- **`stop()`** freezes the property wherever it is right now. With `alwaysRunToEnd: true` it finishes the current loop first.
+- **`complete()`** jumps straight to the end value and stops.
+- **`pause()`** freezes it but keeps it "running": `resume()` continues from the same point.
+
+`onFinished` only fires when the animation reaches its end on its own (or through `complete()`). `onStopped` fires every time. Put "the animation is done, now remove the item" code in `onFinished`.
+
+## Real-world examples
+
+### A stat that counts up
+
+Animate a plain `real` property and display it. The text follows the property through a binding:
+
+<CounterRecipe client:visible />
+
+### A "live" badge that pulses forever
+
+Two animations on the same item, each looping forever. They run at the same time because they are two separate `on` animations:
+
+<PulseRecipe client:visible />
+
+## Common pitfalls
+
+- **Nothing happens when I click:** a standalone animation doesn't run by itself. Call `restart()` or bind `running`. Or check `target`: without one (and without `on`), there is nothing to animate.
+- **It jumps back to the start every time:** you set `from`. Leave `from` out and it starts from wherever the property is now, which is what you want for most UI motion.
+- **`property: x` does nothing:** the property name is a **string**: `property: "x"`. To animate several, use `properties: "x,y"`.
+- **The bound value stops updating after the animation:** an animation writes the property, and that breaks any binding on it (just like an assignment in JavaScript). Animate a separate property, or use a Behavior on the bound one.
+- **`loops: -1`:** use the named constant `Animation.Infinite`.

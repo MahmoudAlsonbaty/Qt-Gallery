@@ -1,0 +1,113 @@
+---
+name: SpringAnimation
+module: QtQuick
+category: animation
+since: "6.0"
+inherits: NumberAnimation
+summary: Moves a value like a weight on a spring, so it overshoots and settles. Retargets smoothly when the destination keeps changing.
+replica: SpringAnimation
+props:
+  - { name: spring, type: real, default: 3, qt: 0, min: 0, max: 15, step: 0.1, group: Spring, doc: "Stiffness: how hard the spring pulls towards the target. 0 turns the spring off." }
+  - { name: damping, type: real, default: 0.2, qt: 0, min: 0, max: 1, step: 0.01, group: Spring, doc: "Friction, 0 to 1. Low values wobble a lot, high values settle without overshooting." }
+  - { name: mass, type: real, default: 1, qt: 1, min: 0.1, max: 5, step: 0.1, group: Spring, doc: "A heavier weight reacts slower and swings further." }
+  - { name: epsilon, type: real, default: 0.01, qt: 0.01, min: 0.001, max: 5, step: 0.01, group: Spring, doc: "When both speed and distance fall below it, the value snaps to the target and the animation stops. Raise it for whole-pixel items so it stops sooner." }
+  - { name: velocity, type: real, default: 0, qt: 0, min: 0, max: 3000, step: 10, group: Limits, doc: "Maximum speed in units per second. 0 means no limit. With spring: 0 the value moves at exactly this speed." }
+  - { name: slowmo, type: enum, default: "1", options: ["1", "0.5", "0.25", "0.1"], virtual: true, group: Teaching aid, doc: "Slow motion for this page only. Not a QML property." }
+signals:
+  - { name: started, doc: "The Behavior's animation started: the target moved." }
+  - { name: stopped, doc: "The value came to rest within epsilon of the target." }
+example: |
+  import QtQuick
+  import QtQuick.Controls
+
+  ApplicationWindow {
+      width: 640
+      height: 480
+      visible: true
+      title: "SpringAnimation demo"
+
+      MouseArea {
+          id: area
+          anchors.fill: parent
+          hoverEnabled: true
+      }
+
+      Rectangle {
+          id: ball
+          width: 44; height: 44; radius: 22
+          color: "#41cd52"
+          x: area.mouseX - width / 2
+          y: area.mouseY - height / 2
+
+          Behavior on x {
+              {{snippet}}
+          }
+          Behavior on y {
+              SpringAnimation { spring: {{spring}}; damping: {{damping}}; mass: {{mass}}; epsilon: {{epsilon}}; velocity: {{velocity}} }
+          }
+      }
+  }
+related: [SmoothedAnimation, Behavior, NumberAnimation, DragHandler]
+docs: https://doc.qt.io/qt-6/qml-qtquick-springanimation.html
+---
+
+import SpringCardRecipe from '../../recipes/anim/SpringCardRecipe.svelte';
+import SpringTabsRecipe from '../../recipes/anim/SpringTabsRecipe.svelte';
+
+## How it works
+
+A `SpringAnimation` has no duration and no easing curve. Instead, on every 16 ms step it does a little physics:
+
+```
+velocity += spring × (target − value) − damping × velocity
+value    += velocity × 0.016
+```
+
+- **`spring`** turns distance into pull. Far from the target, it pulls hard.
+- **`damping`** takes away a fraction of the speed every step, like friction.
+- **`mass`** divides both, so a heavy object accelerates and brakes slowly.
+
+It keeps going until speed and distance are both smaller than **`epsilon`**, then snaps to the target and stops.
+
+<div class="callout tip"><span>💡</span><p>Try this: drag in the stage, then set <code>damping</code> to <b>0.05</b> (a bouncy rubber band) and then to <b>0.6</b> (a soft, heavy door). The curve under the stage shows one jump of the target: how far past the target it swings, and how long until it settles.</p></div>
+
+## Why a spring, not a NumberAnimation?
+
+A `NumberAnimation` has a fixed duration. If the target changes halfway (the user keeps dragging), a `Behavior` restarts the animation from the current value, with zero speed: the motion stalls and jerks.
+
+A spring **keeps its velocity** when the target moves. It simply starts pulling towards the new place, so following a moving finger, a cursor or a scrolling list stays smooth. That's why it's the right tool for anything that tracks the user.
+
+## Good starting values
+
+| Feel | spring | damping | mass |
+|---|---|---|---|
+| Snappy UI, tiny overshoot | 5 | 0.35 | 1 |
+| Playful, bouncy | 3 | 0.12 | 1 |
+| Heavy, lazy | 1.5 | 0.3 | 2.5 |
+| No overshoot at all | 2 | 0.6 | 1 |
+| Constant-speed follow (no spring) | 0 | — | — (set `velocity: 400`) |
+
+## Angles: modulus
+
+For a rotation that should take the short way round (from 350° to 10° through 0°, not backwards through 180°), set `modulus: 360`. The value then wraps instead of travelling the long way.
+
+## Real-world examples
+
+### A card you can throw, which springs back
+
+The card follows your finger exactly while dragging (the Behavior is disabled), and springs back home when released:
+
+<SpringCardRecipe client:visible />
+
+### A tab indicator that chases the selection
+
+Click tabs quickly: the indicator never jerks, because each new target is picked up mid-flight with the current speed:
+
+<SpringTabsRecipe client:visible />
+
+## Common pitfalls
+
+- **It never moves, it just jumps:** `spring` defaults to **0**, and with no `velocity` either, the value jumps straight to the target. Always set `spring`.
+- **It wobbles forever:** `damping` is too low (0 means no friction at all). Try 0.2 or more.
+- **It takes ages to stop on the last pixel:** raise `epsilon` to `0.25` or so for items on pixel positions.
+- **Each step is 16 ms of physics:** the spring is defined per step, not per second. Doubling the refresh rate does not make it faster; it is advanced in fixed 16 ms steps.

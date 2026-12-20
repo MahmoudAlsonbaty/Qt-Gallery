@@ -47,6 +47,10 @@ export interface ComponentDef {
   props: PropDef[];
   signals: SignalDef[];
   parts: PartDef[];
+  /** Lines placed inside the component before the property lines (an `id`, a `target`). Same syntax as body. */
+  head?: string;
+  /** Replaces `Name` on the snippet's first line, e.g. `Behavior on {{property}}`. */
+  opener?: string;
   /** Extra lines placed inside the component after the property lines. Supports {{prop}} and `?prop=Value: ` line guards. */
   body?: string;
   /** Full runnable example. {{snippet}} is replaced by the generated snippet. */

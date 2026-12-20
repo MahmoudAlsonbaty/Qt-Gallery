@@ -1,0 +1,100 @@
+---
+name: ParallelAnimation
+module: QtQuick
+category: animation
+since: "6.0"
+inherits: Animation
+summary: Runs its child animations at the same time, so several properties move together as one gesture.
+replica: ParallelAnimation
+props:
+  - { name: loops, type: enum, default: "1", qt: "1", options: ["1", "2", "3", "Animation.Infinite"], group: Group, doc: "Loops the whole group." }
+  - { name: alwaysRunToEnd, type: bool, default: false, qt: false, group: Group, doc: "stop() lets the current loop finish." }
+  - { name: running, type: bool, default: false, qt: false, live: true, group: Group }
+  - { name: move, type: int, default: 800, min: 0, max: 2000, step: 50, virtual: true, group: Children, doc: "Duration of the x animation. 0 removes it." }
+  - { name: spin, type: int, default: 600, min: 0, max: 2000, step: 50, virtual: true, group: Children, doc: "Duration of the rotation." }
+  - { name: fade, type: int, default: 400, min: 0, max: 2000, step: 50, virtual: true, group: Children, doc: "Duration of the opacity change." }
+  - { name: curve, type: enum, default: InOutQuad, prefix: "Easing.", options: [Linear, InOutQuad, OutCubic, InOutCubic, OutBack, OutBounce, OutElastic], virtual: true, group: Children, doc: "easing.type of every child, to keep the code short." }
+signals:
+  - { name: started }
+  - { name: stopped }
+  - { name: finished, doc: "The longest child finished." }
+head: |
+  id: anim
+body: |
+  ?move!=0: NumberAnimation { target: box; property: "x"; from: 0; to: 300; duration: {{move}}; easing.type: {{curve}} }
+  ?spin!=0: RotationAnimation { target: box; from: 0; to: 180; duration: {{spin}}; easing.type: {{curve}} }
+  ?fade!=0: NumberAnimation { target: box; property: "opacity"; from: 1; to: 0.3; duration: {{fade}}; easing.type: {{curve}} }
+example: |
+  import QtQuick
+  import QtQuick.Controls
+
+  ApplicationWindow {
+      width: 640
+      height: 360
+      visible: true
+      title: "ParallelAnimation demo"
+
+      Rectangle {
+          id: box
+          x: 0; y: 120
+          width: 64; height: 64; radius: 12
+          color: "#41cd52"
+      }
+
+      {{snippet}}
+
+      Button {
+          anchors.bottom: parent.bottom
+          anchors.horizontalCenter: parent.horizontalCenter
+          anchors.margins: 20
+          text: "Play"
+          onClicked: anim.restart()
+      }
+  }
+related: [SequentialAnimation, NumberAnimation, Transition, Behavior]
+docs: https://doc.qt.io/qt-6/qml-qtquick-parallelanimation.html
+---
+
+import FlyInRecipe from '../../recipes/anim/FlyInRecipe.svelte';
+import LikeRecipe from '../../recipes/anim/LikeRecipe.svelte';
+
+## How it works
+
+A `ParallelAnimation` starts all its children at the same moment. Each child keeps its own duration and easing, so the shorter ones finish first. The group finishes when the **longest** child does.
+
+<div class="callout tip"><span>💡</span><p>Try this: give the three children different durations and watch the timeline: they all start at 0 and end at different times. Give them the same duration and the motion reads as one single gesture.</p></div>
+
+## Do I even need it?
+
+Often not. A `ParallelAnimation` with children that all share a target, a duration and an easing can usually be one `NumberAnimation` with several properties:
+
+```qml
+// These two do the same thing: same target, duration, easing, and same from / to
+ParallelAnimation {
+    NumberAnimation { target: badge; property: "scale"; from: 0; to: 1; duration: 250 }
+    NumberAnimation { target: badge; property: "opacity"; from: 0; to: 1; duration: 250 }
+}
+NumberAnimation { target: badge; properties: "scale,opacity"; from: 0; to: 1; duration: 250 }
+```
+
+Use `ParallelAnimation` when the children have **different targets, values, durations or easings**, or when you want to nest it as one step of a `SequentialAnimation`. A `Transition` already runs its direct children in parallel, so you don't need one there either.
+
+## Real-world examples
+
+### A card that flies in
+
+Slide up, fade in and scale up together, each with its own curve. Different durations make it feel less mechanical:
+
+<FlyInRecipe client:visible />
+
+### A "like" button burst
+
+The heart pops with `OutBack` while a ring expands and fades: two parallel tracks, inside a sequence that first squashes the heart:
+
+<LikeRecipe client:visible />
+
+## Common pitfalls
+
+- **One child runs after the others:** check that it's a direct child of the `ParallelAnimation`, not of a nested `SequentialAnimation`.
+- **Two children animate the same property:** they fight, and the last one written each frame wins. Animate different properties.
+- **The group ends too early or too late:** its length is the longest child. A forgotten `duration: 2000` on a minor child keeps `running` true (and `onFinished` waiting) long after the visible motion stopped.

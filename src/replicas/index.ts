@@ -24,6 +24,14 @@ import Tumbler from './Tumbler.svelte';
 import PageIndicator from './PageIndicator.svelte';
 import TabBar from './TabBar.svelte';
 import ScrollBar from './ScrollBar.svelte';
+import NumberAnimation from './NumberAnimation.svelte';
+import ColorAnimation from './ColorAnimation.svelte';
+import SpringAnimation from './SpringAnimation.svelte';
+import Behavior from './Behavior.svelte';
+import States from './States.svelte';
+import Transition from './Transition.svelte';
+import SequentialAnimation from './SequentialAnimation.svelte';
+import ParallelAnimation from './ParallelAnimation.svelte';
 
 // Map a component's `replica` field to its Svelte implementation.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -53,4 +61,12 @@ export const replicas: Record<string, Component<any>> = {
   PageIndicator,
   TabBar,
   ScrollBar,
+  NumberAnimation,
+  ColorAnimation,
+  SpringAnimation,
+  Behavior,
+  States,
+  Transition,
+  SequentialAnimation,
+  ParallelAnimation,
 };

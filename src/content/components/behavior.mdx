@@ -1,0 +1,128 @@
+---
+name: Behavior
+module: QtQuick
+category: animation
+since: "6.0"
+summary: Animates a property automatically every time its value changes, whoever changes it. The easiest way to make a UI feel smooth.
+replica: Behavior
+opener: "Behavior on {{property}}"
+props:
+  - { name: property, type: enum, default: x, options: [x, rotation, opacity], virtual: true, group: Behavior, doc: "The property the Behavior watches. Click the stage to change it." }
+  - { name: enabled, type: bool, default: true, qt: true, group: Behavior, doc: "When false, changes happen instantly. Bind it, e.g. enabled: !dragHandler.active." }
+  - { name: animation, type: enum, default: NumberAnimation, options: [NumberAnimation, SpringAnimation], virtual: true, group: Animation, doc: "The animation the Behavior runs on each change. Compare how each copes with fast changes." }
+  - { name: duration, type: int, default: 400, min: 0, max: 2000, step: 10, virtual: true, group: Animation, doc: "NumberAnimation: milliseconds per change." }
+  - { name: curve, type: enum, default: OutCubic, prefix: "Easing.", options: [Linear, InQuad, OutQuad, InOutQuad, InCubic, OutCubic, InOutCubic, OutQuint, OutExpo, OutBack, InOutBack, OutElastic, OutBounce], virtual: true, group: Animation, doc: "NumberAnimation: easing.type." }
+  - { name: spring, type: real, default: 3, min: 0.2, max: 10, step: 0.1, virtual: true, group: Animation, doc: "SpringAnimation: stiffness." }
+  - { name: damping, type: real, default: 0.25, min: 0.02, max: 1, step: 0.01, virtual: true, group: Animation, doc: "SpringAnimation: friction." }
+signals:
+  - { name: targetValueChanged, doc: "The property was given a new value. targetValue holds the value it is animating to." }
+  - { name: started, doc: "From the animation inside: it began moving." }
+  - { name: stopped, doc: "From the animation inside: it reached the target." }
+body: |
+  ?animation=NumberAnimation: NumberAnimation { duration: {{duration}}; easing.type: {{curve}} }
+  ?animation=SpringAnimation: SpringAnimation { spring: {{spring}}; damping: {{damping}} }
+example: |
+  import QtQuick
+  import QtQuick.Controls
+
+  ApplicationWindow {
+      width: 640
+      height: 360
+      visible: true
+      title: "Behavior demo"
+
+      // Click anywhere: x, rotation and opacity all change,
+      // but only the one with a Behavior animates. The others jump.
+      MouseArea {
+          anchors.fill: parent
+          onClicked: (mouse) => {
+              box.x = mouse.x - box.width / 2
+              box.rotation = mouse.y / height * 360 - 180
+              box.opacity = Math.max(0.15, mouse.x / width)
+          }
+      }
+
+      Rectangle {
+          id: box
+          x: 60; y: 140
+          width: 64; height: 64; radius: 12
+          color: "#41cd52"
+
+          {{snippet}}
+      }
+  }
+related: [NumberAnimation, SpringAnimation, ColorAnimation, States, Transition]
+docs: https://doc.qt.io/qt-6/qml-qtquick-behavior.html
+---
+
+import HoverCardRecipe from '../../recipes/anim/HoverCardRecipe.svelte';
+import SearchFieldRecipe from '../../recipes/anim/SearchFieldRecipe.svelte';
+import ToggleRecipe from '../../recipes/anim/ToggleRecipe.svelte';
+
+## How it works
+
+A `Behavior` sits between a property and everyone who writes to it. Without it, `box.x = 300` moves the box in one frame. With it, the write is intercepted: the property's **target** becomes 300, and the animation inside the Behavior carries the value there.
+
+```qml
+Rectangle {
+    x: 60
+    Behavior on x { NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
+}
+```
+
+It doesn't matter *who* changes `x`: a click handler, a binding, a state, a layout. Every change is animated. You never call `start()`; you only change the value.
+
+<div class="callout tip"><span>💡</span><p>Try this: press <b>Change it 3× fast</b> with <code>NumberAnimation</code>, and watch the trace: every new target makes a sharp corner, because the animation restarts with zero speed. Switch <code>animation</code> to <code>SpringAnimation</code> and do it again: the curve bends smoothly, because a spring keeps its speed.</p></div>
+
+## Behavior vs Transition vs a standalone animation
+
+| You want… | Use |
+|---|---|
+| Every change of one property to be smooth, from anywhere | `Behavior` |
+| Changes between named states to be animated, maybe differently per pair of states | `Transition` |
+| A one-off motion you trigger yourself (a shake, an intro) | A standalone `NumberAnimation` / `SequentialAnimation` |
+
+A Behavior is the least code, which is also its danger: it animates changes you didn't think about, such as the first layout pass or a window resize.
+
+## Turning it off when it gets in the way
+
+`enabled` is the escape hatch. The classic cases:
+
+```qml
+Behavior on x {
+    enabled: !dragHandler.active        // follow the finger 1:1, animate only on release
+    NumberAnimation { duration: 200 }
+}
+
+Behavior on height {
+    enabled: root.ready                 // don't animate the initial layout
+    NumberAnimation { duration: 150 }
+}
+```
+
+## Real-world examples
+
+### A card that lifts on hover
+
+Two Behaviors (scale and shadow offset) plus a binding on `hovered`. No handlers, no animation calls:
+
+<HoverCardRecipe client:visible />
+
+### A search field that expands when focused
+
+`width` is bound to `activeFocus`; the Behavior animates both ways:
+
+<SearchFieldRecipe client:visible />
+
+### A custom toggle switch
+
+The knob's `x` is bound to `checked`, and a Behavior with `OutBack` adds a little bounce. Click it repeatedly mid-motion: it always heads for the right place.
+
+<ToggleRecipe client:visible />
+
+## Common pitfalls
+
+- **It animates at startup:** the initial value never animates (a Behavior only switches on once its component has finished loading), but values that arrive a moment later, from a model, a Loader or a layout pass, do. Gate it with `enabled: ready`.
+- **Behavior on a property inside a Layout does nothing:** the layout sets `x`/`y`/`width` of its children itself. Animate `Layout.preferredWidth` instead, or an inner item's property.
+- **Two Behaviors fight:** a Behavior and a Transition on the same property both try to animate it. Pick one.
+- **`targetValue`** tells you where the property is going while it animates, which `x` itself can't tell you yet. Bind to `targetValue` for logic, to `x` for visuals.

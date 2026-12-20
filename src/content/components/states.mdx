@@ -1,0 +1,140 @@
+---
+name: States
+module: QtQuick
+category: animation
+since: "6.0"
+summary: Name the configurations an item can be in (expanded, selected, disabled…) and switch between them by setting one property.
+replica: States
+opener: Rectangle
+props:
+  - { name: state, type: enum, default: base, options: [base, expanded, selected, disabled], virtual: true, live: true, group: State, doc: "The current state. The empty string \"\" is the base state: no PropertyChanges applied. Click the card too." }
+  - { name: animate, type: bool, default: false, virtual: true, group: Transition, doc: "Add a Transition so the change animates instead of snapping. This is the next page's topic." }
+  - { name: duration, type: int, default: 300, min: 0, max: 2000, step: 10, virtual: true, group: Transition }
+  - { name: curve, type: enum, default: InOutQuad, prefix: "Easing.", options: [Linear, InOutQuad, OutCubic, InOutCubic, OutBack], virtual: true, group: Transition }
+signals:
+  - { name: stateChanged, doc: "The state property changed. Use it to react to state changes in code." }
+head: |
+  id: card
+  ?state!=base: state: "{{state}}"
+  width: 260; height: 64; radius: 14
+  color: "#2a2f3a"
+body: |
+  states: [
+      State { name: "expanded"; PropertyChanges { card.height: 150; details.opacity: 1; avatar.scale: 1.25 } },
+      State { name: "selected"; PropertyChanges { card.color: "#1f5130"; badge.opacity: 1 } },
+      State { name: "disabled"; PropertyChanges { card.opacity: 0.4 } }
+  ]
+  ?animate=true: transitions: Transition {
+  ?animate=true:     NumberAnimation { properties: "height,opacity,scale"; duration: {{duration}}; easing.type: {{curve}} }
+  ?animate=true:     ColorAnimation { duration: {{duration}}; easing.type: {{curve}} }
+  ?animate=true: }
+
+  Rectangle { id: avatar; x: 14; y: 14; width: 36; height: 36; radius: 18; color: "#5aa8ff" }
+  Text { x: 62; y: 14; text: "Ada Lovelace"; color: "white"; font.bold: true }
+  Rectangle { id: badge; x: card.width - 36; y: 21; width: 22; height: 22; radius: 11; color: "#41cd52"; opacity: 0 }
+  Column {
+      id: details
+      x: 62; y: 64; spacing: 6; opacity: 0
+      Text { text: "ada@example.com"; color: "white" }
+      Text { text: "+44 20 7946 0000"; color: "white" }
+  }
+  TapHandler { onTapped: card.state = (card.state === "expanded" ? "" : "expanded") }
+example: |
+  import QtQuick
+  import QtQuick.Controls
+
+  ApplicationWindow {
+      width: 640
+      height: 400
+      visible: true
+      title: "States demo"
+
+      Row {
+          anchors.top: parent.top; anchors.topMargin: 20
+          anchors.horizontalCenter: parent.horizontalCenter
+          spacing: 8
+          Repeater {
+              model: ["", "expanded", "selected", "disabled"]
+              Button {
+                  required property string modelData
+                  text: modelData === "" ? "base" : modelData
+                  onClicked: card.state = modelData
+              }
+          }
+      }
+
+      Item {
+          anchors.fill: parent; anchors.topMargin: 80
+          {{snippet}}
+      }
+  }
+related: [Transition, Behavior, PropertyChanges, StateGroup]
+docs: https://doc.qt.io/qt-6/qml-qtquick-state.html
+---
+
+import DownloadRecipe from '../../recipes/anim/DownloadRecipe.svelte';
+
+## How it works
+
+Every `Item` has a `states` list and a `state` string. Each `State` has a **name** and a set of **`PropertyChanges`**: "in this state, these properties have these values". Setting `state` to a name applies its changes; setting it back to `""` (the **base state**) restores the original values.
+
+The table under the card shows exactly that: the base values, and the ones the current state overrides. Everything not listed keeps its base value. You never write code to undo a state: leaving it undoes it.
+
+<div class="callout tip"><span>💡</span><p>Try this: switch states with <code>animate</code> off, and the card snaps. Turn <code>animate</code> on, and a single <code>Transition</code> animates every change, without touching the states at all. States say <em>what</em>; transitions say <em>how to get there</em>.</p></div>
+
+## Writing PropertyChanges
+
+Qt 6 lets you address properties by id, which reads well and handles several items at once:
+
+```qml
+State {
+    name: "expanded"
+    PropertyChanges {
+        card.height: 150
+        details.opacity: 1
+    }
+}
+```
+
+The older form, still common in existing code, names a single `target`:
+
+```qml
+PropertyChanges { target: card; height: 150 }
+PropertyChanges { target: details; opacity: 1 }
+```
+
+## Switching states automatically: when
+
+Instead of setting `state` from handlers, give each state a `when` condition. The first state whose `when` is true becomes active; when none are, the item returns to the base state:
+
+```qml
+states: [
+    State { name: "disabled"; when: !card.enabled;          PropertyChanges { card.opacity: 0.4 } },
+    State { name: "pressed";  when: tapHandler.pressed;     PropertyChanges { card.scale: 0.97 } },
+    State { name: "hovered";  when: hoverHandler.hovered;   PropertyChanges { card.color: "#343a46" } }
+]
+```
+
+Order matters: put the most important state first, because only one state is active at a time.
+
+## Beyond PropertyChanges
+
+| Element | In a state, it… |
+|---|---|
+| `PropertyChanges` | Sets property values |
+| `AnchorChanges` | Changes anchors (anchors can't be set with PropertyChanges) |
+| `ParentChange` | Moves an item to another parent, e.g. to go full screen |
+| `StateChangeScript` | Runs JavaScript when the state is entered |
+
+## Real-world example: a download button
+
+Four states (`""`, `"downloading"`, `"done"`, `"failed"`) and one `Transition` turn a plain button into a progress indicator and back. The button doesn't know about animations; the states don't know about each other:
+
+<DownloadRecipe client:visible />
+
+## Common pitfalls
+
+- **Two states at once:** an item has exactly one active state. For independent aspects (selected *and* expanded), use two `StateGroup`s, or combine them into separate items.
+- **A handler's assignment "loses" against a state:** while a state is active, its `PropertyChanges` win. When the state is left, the property goes back to its *base* value, discarding what you assigned in between. Change the base value, or use a binding.
+- **Overlapping `when` conditions:** the first true one wins, silently. Make them mutually exclusive, or order them by priority.
+- **Typos in state names fail silently:** `card.state = "expaned"` just warns and does nothing. Keep the names in one place.

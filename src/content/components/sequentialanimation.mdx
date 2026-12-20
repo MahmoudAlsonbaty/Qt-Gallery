@@ -1,0 +1,117 @@
+---
+name: SequentialAnimation
+module: QtQuick
+category: animation
+since: "6.0"
+inherits: Animation
+summary: Runs its child animations one after another. The building block for choreography like shake, toast and intro sequences.
+replica: SequentialAnimation
+props:
+  - { name: loops, type: enum, default: "1", qt: "1", options: ["1", "2", "3", "Animation.Infinite"], group: Group, doc: "Loops the whole group." }
+  - { name: alwaysRunToEnd, type: bool, default: false, qt: false, group: Group, doc: "stop() lets the current loop finish." }
+  - { name: running, type: bool, default: false, qt: false, live: true, group: Group }
+  - { name: move, type: int, default: 600, min: 0, max: 2000, step: 50, virtual: true, group: Children, doc: "Duration of step 1, moving x. 0 removes the step." }
+  - { name: pause, type: int, default: 300, min: 0, max: 2000, step: 50, virtual: true, group: Children, doc: "A PauseAnimation: waits, changing nothing. 0 removes it." }
+  - { name: spin, type: int, default: 500, min: 0, max: 2000, step: 50, virtual: true, group: Children, doc: "Duration of the rotation step." }
+  - { name: fade, type: int, default: 400, min: 0, max: 2000, step: 50, virtual: true, group: Children, doc: "Duration of the opacity step." }
+  - { name: curve, type: enum, default: InOutQuad, prefix: "Easing.", options: [Linear, InOutQuad, OutCubic, InOutCubic, OutBack, OutBounce, OutElastic], virtual: true, group: Children, doc: "easing.type of every child, to keep the code short." }
+signals:
+  - { name: started }
+  - { name: stepStarted, doc: "Not a QML signal (the page adds it): shows when the group moves on to its next child." }
+  - { name: stopped }
+  - { name: finished, doc: "The last child finished (and every loop is done)." }
+head: |
+  id: anim
+body: |
+  ?move!=0: NumberAnimation { target: box; property: "x"; from: 0; to: 300; duration: {{move}}; easing.type: {{curve}} }
+  ?pause!=0: PauseAnimation { duration: {{pause}} }
+  ?spin!=0: RotationAnimation { target: box; from: 0; to: 180; duration: {{spin}}; easing.type: {{curve}} }
+  ?fade!=0: NumberAnimation { target: box; property: "opacity"; from: 1; to: 0.3; duration: {{fade}}; easing.type: {{curve}} }
+example: |
+  import QtQuick
+  import QtQuick.Controls
+
+  ApplicationWindow {
+      width: 640
+      height: 360
+      visible: true
+      title: "SequentialAnimation demo"
+
+      Rectangle {
+          id: box
+          x: 0; y: 120
+          width: 64; height: 64; radius: 12
+          color: "#41cd52"
+      }
+
+      {{snippet}}
+
+      Button {
+          anchors.bottom: parent.bottom
+          anchors.horizontalCenter: parent.horizontalCenter
+          anchors.margins: 20
+          text: "Play"
+          onClicked: anim.restart()
+      }
+  }
+related: [ParallelAnimation, NumberAnimation, PauseAnimation, ScriptAction, Transition]
+docs: https://doc.qt.io/qt-6/qml-qtquick-sequentialanimation.html
+---
+
+import ShakeRecipe from '../../recipes/anim/ShakeRecipe.svelte';
+import ToastRecipe from '../../recipes/anim/ToastRecipe.svelte';
+
+## How it works
+
+A `SequentialAnimation` is a list. It starts the first child; when that one finishes, it starts the next, and so on. The group's duration is the **sum** of its children's durations, and you control the whole thing (start, pause, stop, loops) through the group, never through the children.
+
+<div class="callout tip"><span>💡</span><p>Try this: press <b>Start</b> and watch the yellow playhead walk across the timeline; the signal console logs each child as it takes over. Then set <code>pause</code> to 0: the step disappears from the code and from the timeline.</p></div>
+
+Children can be any animation, including other groups. Nest a `ParallelAnimation` inside to make two things happen at once in one step:
+
+```qml
+SequentialAnimation {
+    NumberAnimation { target: card; property: "y"; to: 0; duration: 300 }
+    ParallelAnimation {                        // step 2: both at once
+        NumberAnimation { target: title; property: "opacity"; to: 1; duration: 200 }
+        NumberAnimation { target: title; property: "x"; to: 24; duration: 200 }
+    }
+    PauseAnimation { duration: 2000 }
+    NumberAnimation { target: card; property: "y"; to: -card.height; duration: 300 }
+}
+```
+
+## The helpers that don't animate
+
+Some children take no time or change nothing, which is what makes sequences useful:
+
+| Child | What it does |
+|---|---|
+| `PauseAnimation { duration: 500 }` | Waits. |
+| `ScriptAction { script: list.positionViewAtEnd() }` | Runs JavaScript at that moment. |
+| `PropertyAction { target: box; property: "visible"; value: false }` | Sets a property instantly, mid-sequence (e.g. hide after fading out). |
+
+## Loops start every child again
+
+On the next loop the group starts from the first child. A child **without `from`** starts from wherever its property is, which after the first loop is already the end value, so nothing seems to happen. In a looping sequence, give each child a `from` (as the generated code does), or end the sequence with steps that move everything back.
+
+## Real-world examples
+
+### Shake a field when the password is wrong
+
+Four short moves left and right, with the amplitude shrinking. Type anything and press **Sign in**:
+
+<ShakeRecipe client:visible />
+
+### A toast that slides in, waits, and leaves
+
+Slide in, `PauseAnimation` for the reading time, slide out, then a `PropertyAction` hides it. Each click restarts the whole sequence:
+
+<ToastRecipe client:visible />
+
+## Common pitfalls
+
+- **I set `running` on a child and nothing happens:** children are driven by the group. Only start, stop and pause the group. Qt warns about this.
+- **`duration` on the group:** there is none. The group lasts as long as its children.
+- **Changing a child's `to` while it runs:** the new value is picked up the next time that child starts. For values computed at start, bind them (`to: list.width`) before calling `restart()`.
+- **The sequence keeps a stale `from`:** remember that values are captured when each child starts, not when the group starts.

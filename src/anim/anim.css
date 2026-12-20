@@ -1,0 +1,43 @@
+/* Shared layout of the animation replicas: a scene (the "Qt window" content)
+   above an instrument strip (curve, readouts, transport). */
+.an { display: flex; flex-direction: column; gap: 14px; width: min(520px, 100%); font: 13px var(--q-font); color: var(--q-text); }
+.an-scene {
+  position: relative; height: 170px; border-radius: 10px; overflow: hidden;
+  background:
+    radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--q-text) 10%, transparent) 1px, transparent 0) 0 0 / 20px 20px,
+    color-mix(in srgb, var(--q-text) 3%, transparent);
+  border: 1px solid color-mix(in srgb, var(--q-text) 10%, transparent);
+}
+.an-scene.tall { height: 230px; }
+.an-strip { display: flex; gap: 16px; align-items: center; }
+.an-strip > .an-side { flex: 1; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.an-read { font: 12px var(--mono); color: var(--q-text-dim); line-height: 1.6; }
+.an-read b { color: var(--q-text); font-weight: 600; }
+.an-read .hl { color: #41cd52; }
+.an-box {
+  position: absolute; width: 56px; height: 56px; border-radius: 12px;
+  background: linear-gradient(135deg, #5bd96a, #2fa83e);
+  box-shadow: 0 6px 18px -6px rgba(47, 168, 62, 0.7);
+  display: grid; place-items: center; color: #07130a; font: 700 12px var(--mono);
+}
+.an-ghost {
+  position: absolute; width: 56px; height: 56px; border-radius: 12px;
+  border: 1.5px dashed color-mix(in srgb, var(--q-text) 30%, transparent);
+  display: grid; place-items: end center; padding-bottom: 2px;
+  font: 600 9.5px var(--mono); color: var(--q-text-dim);
+}
+.an-tag {
+  position: absolute; font: 600 10px var(--mono); color: var(--q-text-dim); padding: 2px 6px; border-radius: 5px;
+  background: color-mix(in srgb, var(--q-window) 80%, transparent);
+}
+.an-hint { font-size: 11.5px; color: var(--q-text-dim); text-align: center; }
+.an-btn {
+  display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 11px;
+  font: 500 12px var(--font); color: var(--q-text); cursor: pointer;
+  background: color-mix(in srgb, var(--q-text) 7%, transparent);
+  border: 1px solid color-mix(in srgb, var(--q-text) 14%, transparent); border-radius: 7px;
+}
+.an-btn:hover { background: color-mix(in srgb, var(--q-text) 13%, transparent); }
+.an-btn.sel { background: color-mix(in srgb, #41cd52 22%, transparent); border-color: #41cd52; }
+.an-btn.go { background: #41cd52; border-color: #41cd52; color: #07130a; }
+@media (max-width: 600px) { .an-strip { flex-direction: column; align-items: stretch; } }

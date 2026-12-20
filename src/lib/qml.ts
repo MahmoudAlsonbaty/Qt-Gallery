@@ -50,7 +50,8 @@ export function isDefault(p: PropDef, v: unknown): boolean {
 
 /** The minimal snippet: only properties that differ from Qt's defaults. */
 export function snippet(def: ComponentDef, values: Values): string {
-  const lines: string[] = [`${def.name} {`];
+  const lines: string[] = [`${def.opener ? fill(def.opener, def, values) : def.name} {`];
+  if (def.head) for (const l of renderBody(def.head, def, values)) lines.push(l === '' ? '' : '    ' + l);
   for (const p of def.props) {
     if (p.virtual || isDefault(p, values[p.name])) continue;
     lines.push(`    ${p.name}: ${formatValue(p, values[p.name])}`);

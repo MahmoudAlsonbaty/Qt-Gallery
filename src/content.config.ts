@@ -38,6 +38,8 @@ const components = defineCollection({
     props: z.array(prop),
     signals: z.array(z.object({ name: z.string(), args: z.string().optional(), doc: z.string().optional() })),
     parts: z.array(z.object({ name: z.string(), doc: z.string() })).default([]),
+    opener: z.string().optional(),
+    head: z.string().optional(),
     body: z.string().optional(),
     example: z.string().optional(),
     imports: z.array(z.string()).optional(),

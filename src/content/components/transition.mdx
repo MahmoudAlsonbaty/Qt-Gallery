@@ -1,0 +1,132 @@
+---
+name: Transition
+module: QtQuick
+category: animation
+since: "6.0"
+summary: Says how to animate a change of state. Pick which state changes it applies to with from and to, and what moves with the animations inside.
+replica: Transition
+props:
+  - { name: from, type: enum, default: '""', qt: '"*"', options: ['"*"', '""', '"expanded"', '"selected"'], group: Matching, doc: "The state the change starts in. \"*\" means any state, \"\" the base state." }
+  - { name: to, type: enum, default: '"expanded"', qt: '"*"', options: ['"*"', '""', '"expanded"', '"selected"'], group: Matching, doc: "The state the change ends in." }
+  - { name: reversible, type: bool, default: true, qt: false, group: Matching, doc: "Also run this transition, backwards, for the opposite change (to → from)." }
+  - { name: order, type: enum, default: parallel, options: [parallel, sequential], virtual: true, group: Animations, doc: "A Transition runs its children in parallel. Wrap them in a SequentialAnimation for one-after-another." }
+  - { name: duration, type: int, default: 300, min: 0, max: 2000, step: 10, virtual: true, group: Animations }
+  - { name: curve, type: enum, default: InOutQuad, prefix: "Easing.", options: [Linear, InOutQuad, OutCubic, InOutCubic, OutBack], virtual: true, group: Animations }
+signals:
+  - { name: stateChanged, doc: "From the card: its state changed." }
+  - { name: runningChanged, doc: "The transition started or finished animating." }
+body: |
+  ?order=parallel: NumberAnimation { properties: "height,opacity,scale"; duration: {{duration}}; easing.type: {{curve}} }
+  ?order=parallel: ColorAnimation { duration: {{duration}}; easing.type: {{curve}} }
+  ?order=sequential: SequentialAnimation {
+  ?order=sequential:     NumberAnimation { property: "height"; duration: {{duration}}; easing.type: {{curve}} }
+  ?order=sequential:     NumberAnimation { properties: "opacity,scale"; duration: {{duration}}; easing.type: {{curve}} }
+  ?order=sequential:     ColorAnimation { duration: {{duration}}; easing.type: {{curve}} }
+  ?order=sequential: }
+example: |
+  import QtQuick
+  import QtQuick.Controls
+
+  ApplicationWindow {
+      width: 640
+      height: 400
+      visible: true
+      title: "Transition demo"
+
+      Row {
+          anchors.top: parent.top; anchors.topMargin: 20
+          anchors.horizontalCenter: parent.horizontalCenter
+          spacing: 8
+          Repeater {
+              model: ["", "expanded", "selected"]
+              Button {
+                  required property string modelData
+                  text: modelData === "" ? "base" : modelData
+                  onClicked: card.state = modelData
+              }
+          }
+      }
+
+      Rectangle {
+          id: card
+          x: 190; y: 90
+          width: 260; height: 64; radius: 14
+          color: "#2a2f3a"
+
+          Rectangle { id: avatar; x: 14; y: 14; width: 36; height: 36; radius: 18; color: "#5aa8ff" }
+          Text { x: 62; y: 14; text: "Ada Lovelace"; color: "white"; font.bold: true }
+          Rectangle { id: badge; x: card.width - 36; y: 21; width: 22; height: 22; radius: 11; color: "#41cd52"; opacity: 0 }
+          Column {
+              id: details
+              x: 62; y: 64; spacing: 6; opacity: 0
+              Text { text: "ada@example.com"; color: "white" }
+              Text { text: "+44 20 7946 0000"; color: "white" }
+          }
+
+          states: [
+              State { name: "expanded"; PropertyChanges { card.height: 150; details.opacity: 1; avatar.scale: 1.25 } },
+              State { name: "selected"; PropertyChanges { card.color: "#1f5130"; badge.opacity: 1 } }
+          ]
+
+          transitions: [
+              {{snippet}}
+          ]
+      }
+  }
+related: [States, Behavior, SequentialAnimation, ParallelAnimation, NumberAnimation]
+docs: https://doc.qt.io/qt-6/qml-qtquick-transition.html
+---
+
+import DrawerRecipe from '../../recipes/anim/DrawerRecipe.svelte';
+
+## How it works
+
+When an item's `state` changes, Qt looks through its `transitions` list for the first `Transition` whose **`from`** matches the old state and whose **`to`** matches the new one. If it finds one, it runs its animations; if not, the new values apply instantly.
+
+The animations inside don't need `from`, `to` or even a `target`. The Transition fills them in: it knows every property the state change touches, and their values before and after. An animation only has to say *which* properties it handles (`properties: "height,opacity"`) and *how* (duration, easing).
+
+<div class="callout tip"><span>💡</span><p>Try this: with the defaults, go <code>""</code> → <code>"expanded"</code> (matched) and back (reversed). Turn <code>reversible</code> off and go back again: no transition matches, so the card snaps. Then go to <code>"selected"</code>: also no match, until you set <code>to</code> to <code>"*"</code>.</p></div>
+
+## Matching, step by step
+
+| from | to | Applies to |
+|---|---|---|
+| `"*"` (default) | `"*"` (default) | every state change |
+| `""` | `"expanded"` | only base → expanded |
+| `"*"` | `"selected"` | anything → selected |
+| `"a"` | `"b"`, with `reversible: true` | a → b, and b → a played backwards |
+
+Qt uses the **first** matching transition in the list, so put specific transitions before a catch-all `from: "*"; to: "*"` one.
+
+## Parallel by default, sequential on request
+
+All direct children of a `Transition` start together. When order matters (grow first, then fade the contents in), wrap them in a `SequentialAnimation`. Switch `order` to `sequential` above and watch the three steps light up. With `reversible`, the sequence also plays in reverse order on the way back: contents fade out first, then the card shrinks. That symmetry is the main reason to use `reversible` instead of writing the opposite transition by hand.
+
+## Actions that don't animate
+
+Some properties can't be interpolated: `visible`, `parent`, anchors, a `z` you want flipped at the right moment. Use them in the transition so they happen at a precise point instead of at the start:
+
+```qml
+Transition {
+    to: "hidden"
+    SequentialAnimation {
+        NumberAnimation { property: "opacity"; duration: 200 }
+        PropertyAction { property: "visible" }      // only after the fade
+    }
+}
+```
+
+Similarly `AnchorAnimation` animates `AnchorChanges` and `ParentAnimation` animates `ParentChange`.
+
+## Real-world example: a navigation drawer
+
+Two states, one reversible transition. The drawer slides and the scrim fades together on the way in; on the way out the same transition plays backwards:
+
+<DrawerRecipe client:visible />
+
+## Common pitfalls
+
+- **The animation never runs:** check `from` and `to` spelling against the state names, and remember the base state is `""`, not `"default"`.
+- **It works one way only:** add `reversible: true`, or a second transition for the way back.
+- **Some properties still jump:** the animation's `properties` must list them. A `NumberAnimation` without `properties` animates every real property the state changes, which is a fine default; a list that misses one makes that one jump.
+- **`duration` on the Transition:** there is none; it lasts as long as its animations.
